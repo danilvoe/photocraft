@@ -113,8 +113,9 @@ packaging/aurora/
       Полноэкранный режим, content orientation и повторный тап иконки ещё не проверялись.
 - [x] M0-3. Минимальное окно: eframe 0.37 + wgpu на `Backends::GL` через hybris-EGL. Окно 1200×2000
       с интерфейсом PhotoCraft открывается на устройстве с патчем wgpu-hal (Android-EGL на Wayland,
-      `docs/aurora-winit-port.md` §11.5). Кадры рисует CPU-канвас: GPU-канвас (`set_wgpu`) ещё не
-      подключён, и патч wgpu-hal пока не лежит в репозитории.
+      `docs/aurora-winit-port.md` §11.5). GPU-канвас подключён: документ 1200×800 идёт по `gpu path`
+      (полный кадр 372 мс, первый после открытия — 5,8 с на CPU-композите). Оба форка закреплены в
+      `Cargo.toml` через `rev`.
 - [ ] M0-4. Текст: фокус в поле egui → Maliit. Механизм на 5.1.6 известен: **D-Bus Maliit**
       (`org.maliit.server` → `/org/maliit/server/address` → интерфейс `com.meego.inputmethod.inputcontext`),
       протокола `zwp_text_input` в композиторе нет. Код моста — фича `wayland-maliit` в
@@ -421,9 +422,9 @@ M1 собран и проверен на целевом устройстве (MV
   `commit` уходят в композитор (`docs/aurora-winit-port.md` §11).
 - Окно 1200×2000 с интерфейсом PhotoCraft открывается и живёт на устройстве после патча
   `wgpu-hal` 30.0.1 для Android-EGL на Wayland (`docs/aurora-winit-port.md` §11.5): кадры идут,
-  `wl_shell_surface.ping` получает `pong`. Рисует CPU-канвас; GPU-канвас (`set_wgpu`) ещё не
-  подключён. Ветка winit и патч wgpu-hal пока локальные: для воспроизводимой сборки их нужно
-  отправить в репозитории и заменить path-патчи на `rev`.
+  `wl_shell_surface.ping` получает `pong`. GPU-канвас подключён: документ идёт по `gpu path`.
+  Ветка winit и патч wgpu-hal закреплены в форках `danilvoe/winit` (424eab06) и `danilvoe/wgpu`
+  (61cd4f9).
 
 Упаковка и проверки описаны в `packaging/aurora/README.md`; разбор переноса `wl_shell`/Maliit —
 в `docs/aurora-winit-port.md`. Следующий шаг — подключить GPU-канвас и проверить Maliit в

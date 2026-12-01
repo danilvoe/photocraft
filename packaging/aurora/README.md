@@ -173,6 +173,9 @@ GUI-бинарник экспортирует `main` (флаг линкера `-
 фичу `winit/wayland-maliit`. Окно 1200×2000 с интерфейсом PhotoCraft видно, кадры идут; рисует
 CPU-канвас, GPU-канвас ещё не подключён (`set_wgpu` не вызывается).
 
+`PHOTOCRAFT_OPEN=/path/to/photo.png` открывает один документ при старте: у иконки нет аргументов,
+а системного файлового диалога ещё нет (M3). `PHOTOCRAFT_CPU_CANVAS=1` возвращает CPU-канвас.
+
 `PHOTOCRAFT_LOG=error|warn|info|debug|trace` включает stderr-лог приложения и его зависимостей
 (`apps/photocraft-aurora/src/platform/logging.rs`); без переменной лог выключен. Это единственный
 способ прочитать причину сбоя запуска на устройстве, где нет журнала для SSH-сессии.
@@ -292,10 +295,10 @@ done
 ## Ограничения
 
 - Окно GUI открывается (`wl_shell` + `qt_surface_extension`, `docs/aurora-winit-port.md` §11) с
-  патчем `wgpu-hal` для Android-EGL на Wayland (§11.5). Патч и ветка winit пока локальные
-  (`[patch.crates-io]`): wgpu-hal уже привязан к `danilvoe/wgpu` (`aurora/egl-wayland`,
-  `61cd4f9`), winit пока путь на локальный клон. С чистого дерева сборка повторится только
-  после пуша ветки winit. GPU-канвас не подключён: кадры рисует CPU-путь.
+  патчем `wgpu-hal` для Android-EGL на Wayland (§11.5). Оба исправления зафиксированы в форках:
+  `danilvoe/wgpu` (`aurora/egl-wayland`, `61cd4f9`) и `danilvoe/winit` (`aurora/m0-2`,
+  `424eab06`), поэтому сборка повторяется с чистого дерева. Канвас получает тот же wgpu-адаптер;
+  `PHOTOCRAFT_CPU_CANVAS=1` возвращает CPU-путь для сравнения.
 - Автоматические `Requires` отключены у CLI (см. выше); если пакет собирается в среде Aurora SDK и
   нужны автозависимости, уберите `AutoReqProv: no` и соберите спеку там.
 - Кастомный `Dockerfile.armv7hl` теперь наследует официальный cross-образ (у него есть host `cc`) и

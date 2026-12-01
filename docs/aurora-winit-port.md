@@ -604,6 +604,12 @@ git apply --reject ../aurora-src.patch   # 271 строка reject в 4 файл
 `Cargo.toml`: фича `wayland-maliit = ["wayland", "dep:dbus"]`, зависимость `dbus 0.9.12` с `vendored`
 только в unix-блоке. Фича по умолчанию выключена; `Photocraft` включает её на armv7hl.
 
+Ветка зафиксирована в форке `danilvoe/winit`, `aurora/m0-2`, `424eab06`:
+
+```toml
+winit = { git = "https://github.com/danilvoe/winit.git", rev = "424eab06d7a81283e9d0b4d4d072ada6541575d8" }
+```
+
 Проверено на хосте: `cargo test`, `cargo clippy --all-targets -- -D warnings`,
 `cargo check --no-default-features --features wayland,x11{,wayland-dlopen,wayland-maliit}`,
 кросс-`cargo check` под armv7hl (включая сборку vendored libdbus). Добавлен тест на разбор
@@ -661,8 +667,8 @@ M1, потому что там pbuffer.
 1. ~~Патч `wgpu-hal`~~ — сделан, см. §11.5.
 2. Репозиторий для патча: сейчас он живёт локальной копией (`[patch.crates-io]` путём); нужен
    форк `wgpu` (например, `storytold/wgpu`) или upstream-PR, чтобы сборка была воспроизводимой.
-3. Подключить GPU-канвас: `apps/photocraft-aurora` пока не вызывает `set_wgpu`, поэтому кадры
-   рисует CPU-путь (в логе `slow frame ... on the cpu path`). Это следующая задача M0-3.
+3. ~~Подключить GPU-канвас~~ — сделано: `apps/photocraft-aurora` передаёт `cc.wgpu_render_state`
+   в `set_wgpu` и запускает композитор; кадр 1200×800 идёт по `gpu path` (`refresh gpu-full`).
 4. Maliit (M0-4): код моста готов, но нужен текст-ввод в открытом окне; проверить `Ime::Commit`
    и скрытие клавиатуры.
 
@@ -686,7 +692,9 @@ Wayland-соединение, создаёт `wl_buffer` в нём и падае
 
 Проверено на устройстве: окно 1200×2000, интерфейс PhotoCraft виден и живёт; `wl_shell_surface.ping`
 получает `pong`; кадры идут (`wl_surface.attach`/`commit`, frame callbacks, `wl_buffer.release`).
-Рендер — CPU-канвас (см. §11.4 п.3).
+Документ 1200×800 открывается через `PHOTOCRAFT_OPEN` и рисуется GPU-канвасом (лог:
+`gpu canvas: target Rgba8Unorm, max texture 8192`; кадр `on the gpu path`, `refresh gpu-full
+960000 px`). Первый кадр после открытия — 5,8 с (CPU-композит), полный GPU-кадр — 372 мс.
 
 Патч зафиксирован в форке `danilvoe/wgpu`, ветка `aurora/egl-wayland` (`61cd4f9`):
 
@@ -701,4 +709,4 @@ wgpu-hal = { git = "https://github.com/danilvoe/wgpu.git", rev = "61cd4f923fe7f0
 `/tmp/.private/lifeteo/opencode/wgpu-hal-aurora.patch`.
 
 Ветку `aurora/egl-wayland` можно оформить как upstream-PR в `gfx-rs/wgpu`; после мержа форк
-убирается. Ветка `storytold/winit` пока остаётся локальной.
+убирается.

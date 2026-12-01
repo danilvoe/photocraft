@@ -5,25 +5,27 @@
 //!
 //! - the shared `/srv/shared` folders, which survive an OS update where `$HOME` may not
 //!   ([`platform::dirs`]);
-//! - a GL-only wgpu instance, because Aurora 5.1 ships no Vulkan driver;
+//! - a GL-only wgpu instance, because Aurora 5.1 ships no Vulkan driver, shared with the canvas;
 //! - a check for the system libraries winit and wgpu load at start-up, which some of those
 //!   dependencies abort on when they are absent ([`platform::preflight`]);
 //! - `--diagnostics`, because an Aurora device has neither gdb nor a journal to read after a
 //!   failed start.
 //!
-//! Usage: `photocraft [--diagnostics] [--version] [--help]`.
+//! Usage: `photocraft [--diagnostics] [--version] [--help]`. `PHOTOCRAFT_OPEN=<file>` opens one
+//! document at start-up, for a device whose launcher passes no arguments.
 
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 mod platform;
+mod services;
 
 use std::path::{Path, PathBuf};
 
 use photocraft_engine::Session;
 use photocraft_ui_egui::theme::AppTheme;
 use photocraft_ui_egui::window_policy::{self, Backend, Frame, TitleBarPref};
-use photocraft_ui_egui::{PhotocraftApp, Prefix, Services, os_window};
+use photocraft_ui_egui::{PhotocraftApp, Prefix, os_window};
 
 /// The window title, and the name eframe reports to the platform.
 const APP_NAME: &str = "PhotoCraft";
@@ -121,8 +123,25 @@ fn run() -> Result<(), String> {
         Box::new(move |cc| {
             // `setup_window` is `setup_context` plus the look of the frame the decision chose.
             PhotocraftApp::setup_window(&cc.egui_ctx, AppTheme::default(), decision, Some(&data_dir));
-            let mut app = PhotocraftApp::with_context(cc.egui_ctx.clone(), Session::new(), Services::default());
+            let mut app = PhotocraftApp::with_context(cc.egui_ctx.clone(), Session::new(), services::native());
             app.open_suite(&cc.egui_ctx);
+            // The window itself always draws through wgpu; hand the same adapter to the document
+            // canvas so it composites on the GPU instead of the CPU path. The driver workaround
+            // for stale all-zero texels is the one the desktop app installs for every adapter.
+            // The device has no command line from the icon and no file dialog yet (M3), so a
+            // launch can name one document to open: `PHOTOCRAFT_OPEN=/path/to/photo.png`.
+            if let Ok(path) = std::env::var("PHOTOCRAFT_OPEN") {
+                open_startup_file(&mut app, Path::new(&path));
+            }
+            if let Some(rs) = cc.wgpu_render_state.clone() {
+                photocraft_ui_egui::texel_guard::install(&cc.egui_ctx, &rs.adapter.get_info());
+                if std::env::var_os("PHOTOCRAFT_CPU_CANVAS").is_none() {
+                    app.set_wgpu(rs);
+                    app.start_compositor(&cc.egui_ctx);
+                } else {
+                    app.watch_window_device(&rs.device);
+                }
+            }
             Ok(app)
         }),
     )
@@ -156,6 +175,19 @@ fn native_options(frame: &Frame, persistence_path: PathBuf) -> eframe::NativeOpt
         create.instance_descriptor.backends = eframe::wgpu::Backends::GL;
     }
     options
+}
+
+/// Open the one document `PHOTOCRAFT_OPEN` names, reporting why when it cannot.
+fn open_startup_file(app: &mut PhotocraftApp, path: &Path) {
+    match std::fs::read(path) {
+        Ok(bytes) => {
+            let name = path.file_name().and_then(|name| name.to_str()).unwrap_or("document");
+            if let Err(error) = app.open_bytes(name, &bytes) {
+                log::warn!("PHOTOCRAFT_OPEN: `{}` could not be opened: {error}", path.display());
+            }
+        }
+        Err(error) => log::warn!("PHOTOCRAFT_OPEN: `{}` could not be read: {error}", path.display()),
+    }
 }
 
 /// Whether the launch asks for the GL-only wgpu instance on a host that also has Vulkan.

@@ -14,7 +14,9 @@ name = "photocraft-aurora"
 path = "src/main.rs"
 
 [dependencies]
+photocraft-doc = { workspace = true }
 photocraft-engine = { workspace = true }
+photocraft-io = { workspace = true }
 photocraft-ui-egui = { workspace = true }
 # `x11` only so the same binary runs on a desktop host for testing; `wayland` is what Aurora uses.
 # `accesskit` is not requested here, but `photocraft-ui-egui` enables it today, so the device still
