@@ -688,6 +688,17 @@ Wayland-соединение, создаёт `wl_buffer` в нём и падае
 получает `pong`; кадры идут (`wl_surface.attach`/`commit`, frame callbacks, `wl_buffer.release`).
 Рендер — CPU-канвас (см. §11.4 п.3).
 
-Патч: `/tmp/.private/lifeteo/opencode/wgpu-hal-aurora.patch`; в рабочем дереве PhotoCraft
-`[patch.crates-io] wgpu-hal` указывает на локальную копию. Для коммита нужен форк/PR — без него
-сборка не воспроизводится с чистого дерева.
+Патч зафиксирован в форке `danilvoe/wgpu`, ветка `aurora/egl-wayland` (`61cd4f9`):
+
+```toml
+wgpu-hal = { git = "https://github.com/danilvoe/wgpu.git", rev = "61cd4f923fe7f0daef785ff084558685319dde91" }
+```
+
+В этой ветке `wgpu-hal/Cargo.toml` использует `naga`/`wgpu-types`/`naga-types`/`wgpu-naga-bridge`
+из crates.io, а не пути workspace: PhotoCraft патчит только `wgpu-hal`, и он должен делить один
+`wgpu-types` с `wgpu-core` 30.0.1 с crates.io. С path-зависимостями Cargo подтянул бы вторую копию
+типов из гита и сборка разошлась бы по типам. Патч также лежит файлом:
+`/tmp/.private/lifeteo/opencode/wgpu-hal-aurora.patch`.
+
+Ветку `aurora/egl-wayland` можно оформить как upstream-PR в `gfx-rs/wgpu`; после мержа форк
+убирается. Ветка `storytold/winit` пока остаётся локальной.
