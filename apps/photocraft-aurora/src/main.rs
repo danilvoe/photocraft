@@ -134,12 +134,14 @@ fn run() -> Result<(), String> {
                 open_startup_file(&mut app, Path::new(&path));
             }
             if let Some(rs) = cc.wgpu_render_state.clone() {
-                photocraft_ui_egui::texel_guard::install(&cc.egui_ctx, &rs.adapter.get_info());
-                if std::env::var_os("PHOTOCRAFT_CPU_CANVAS").is_none() {
+                // The GPU canvas is wired but not correct on Mali/hybris yet: the document shows
+                // black and a stroke disappears after it is drawn. Keep the proven CPU canvas by
+                // default and let the GPU path be exercised with `PHOTOCRAFT_GPU_CANVAS=1` until
+                // the driver issue is fixed.
+                let gpu_canvas = std::env::var_os("PHOTOCRAFT_GPU_CANVAS").is_some() && std::env::var_os("PHOTOCRAFT_CPU_CANVAS").is_none();
+                if gpu_canvas {
                     app.set_wgpu(rs);
                     app.start_compositor(&cc.egui_ctx);
-                } else {
-                    app.watch_window_device(&rs.device);
                 }
             }
             Ok(app)
