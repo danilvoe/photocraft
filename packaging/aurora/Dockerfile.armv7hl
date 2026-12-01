@@ -1,0 +1,38 @@
+# Cross-build image for Aurora OS armv7hl (Aurora 5.1.6, 32-bit userspace).
+#
+# Ubuntu 22.04 gives glibc 2.35, older than the 2.38 on the device, so the
+# produced ELF runs on Aurora. GCC 12 matches the device's libstdc++ 6.0.30;
+# pure Rust does not need the C++ runtime, but C/C++ dependencies compiled by
+# the build scripts do (for example a codec library found through pkg-config).
+#
+# `cross` mounts the host rustup toolchain and installs the armv7 std component
+# itself; this image only supplies the C/C++ toolchain and pkg-config.
+# Start from the official cross image: it already provides a host `cc` for build
+# scripts, pkg-config and binutils. Only the versioned GCC 12 cross compiler is
+# added, to match the device's libstdc++ 6.0.30.
+ARG CROSS_BASE_IMAGE=ghcr.io/cross-rs/armv7-unknown-linux-gnueabihf:0.2.5
+FROM ${CROSS_BASE_IMAGE}
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# The gcc-12 cross packages live in universe on 22.04. The official image
+# already enables it; only add it when a mirror list lacks universe.
+RUN if ! grep -q '^deb .* universe' /etc/apt/sources.list; then \
+        sed -i '/^deb /s/ main/ main universe/' /etc/apt/sources.list; \
+    fi \
+    && apt-get -o Acquire::http::Timeout=60 -o Acquire::Retries=3 update \
+    && apt-get -o Acquire::http::Timeout=60 -o Acquire::Retries=3 install -y --no-install-recommends \
+        g++-12-arm-linux-gnueabihf \
+        gcc-12-arm-linux-gnueabihf \
+        libc6-dev-armhf-cross \
+        libstdc++-12-dev-armhf-cross \
+    && rm -rf /var/lib/apt/lists/*
+
+# cross does not know about versioned Debian cross compilers, so name the GCC 12
+# binaries explicitly instead of relying on the unversioned symlinks.
+ENV CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER=arm-linux-gnueabihf-gcc-12 \
+    CC_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-gcc-12 \
+    CXX_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-g++-12 \
+    AR_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-ar \
+    PKG_CONFIG_ALLOW_CROSS=1 \
+    PKG_CONFIG_PATH=/usr/lib/arm-linux-gnueabihf/pkgconfig

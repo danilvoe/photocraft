@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+X-Nemo-Application-Type=silica-qt5
+Icon=ai.storyteller.photocraft
+Exec=/usr/bin/ai.storyteller.photocraft
+Name=PhotoCraft
+Name[ru]=PhotoCraft
+MimeType=image/png;image/jpeg;image/tiff;image/webp;image/gif;image/bmp;image/x-tga;image/vnd.adobe.photoshop;image/x-psd;image/x-psb;image/openraster;application/x-krita;image/x-exr;image/avif;image/qoi;application/x-photocraft;
+Categories=Graphics;2DGraphics;RasterGraphics;Photography;
+[X-Application]
+Permissions=Pictures;Documents;Downloads;UserDirs;Internet
+OrganizationName=ai.storyteller
+ApplicationName=photocraft
+# No ExecDBus: this shell registers no D-Bus service, and an entry that starts the app without
+# registering the name would be a broken promise. Add it with the service in M3-5.
+[X-Aurora-Application]
+Orientation=Landscape

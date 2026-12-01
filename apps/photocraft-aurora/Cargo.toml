@@ -1,0 +1,27 @@
+[package]
+name = "photocraft-aurora"
+description = "PhotoCraft on Aurora OS: the platform shell that opens the editor's window"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "photocraft-aurora"
+path = "src/main.rs"
+
+[dependencies]
+photocraft-engine = { workspace = true }
+photocraft-ui-egui = { workspace = true }
+# `x11` only so the same binary runs on a desktop host for testing; `wayland` is what Aurora uses.
+# `accesskit` is not requested here, but `photocraft-ui-egui` enables it today, so the device still
+# builds it; making it optional for Aurora is M2-3.
+eframe = { workspace = true, features = ["wgpu", "wayland", "x11", "persistence", "clipboard"] }
+egui = { workspace = true }
+log = { workspace = true }
+# Aurora 5.1 has no `zwp_text_input_v3`; the on-screen keyboard is Maliit over D-Bus. The
+# feature only compiles the bridge in; it connects when a text field asks for IME.
+winit = { version = "=0.30.13", default-features = false, features = ["wayland-maliit"] }

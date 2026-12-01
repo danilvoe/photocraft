@@ -71,6 +71,8 @@ pub const TABLE: &[(&str, Class)] = &[
     // L7 apps and tooling
     ("photocraft", Class::Exempt),
     ("cli", Class::Exempt),
+    // Aurora OS platform shell: the same editor behind the device's start-up (apps/photocraft-aurora).
+    ("aurora", Class::Exempt),
     ("web", Class::Exempt),
     ("web-boot", Class::Exempt),
     ("xtask", Class::Exempt),
@@ -467,7 +469,7 @@ mod tests {
 
     #[test]
     fn apps_and_xtask_exempt() {
-        for app in ["photocraft", "photocraft-cli", "photocraft-web", "photocraft-web-boot", "xtask"] {
+        for app in ["photocraft", "photocraft-cli", "photocraft-aurora", "photocraft-web", "photocraft-web-boot", "xtask"] {
             assert!(check(&[c(app, &[("egui", Normal, false), ("photocraft-ui-egui", Normal, true)])]).is_empty());
         }
     }

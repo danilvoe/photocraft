@@ -376,4 +376,10 @@ egui_system_font_provider = { git = "https://github.com/storytold/egui.git", rev
 eframe = { git = "https://github.com/storytold/egui.git", rev = "07c20531f89717e461c0f387dd1f9649553f9321" }
 egui_demo_lib = { git = "https://github.com/storytold/egui.git", rev = "07c20531f89717e461c0f387dd1f9649553f9321" }
 egui_inspection = { git = "https://github.com/storytold/egui.git", rev = "07c20531f89717e461c0f387dd1f9649553f9321" }
-winit = { git = "https://github.com/storytold/winit.git", rev = "f8b490f135ea439dd31aae100bb5591c63cb076f" }
+# Temporary, not reproducible: local checkouts of the two Aurora fixes. Replace both with pushed
+# revisions before this branch leaves the device (docs/aurora-winit-port.md §11):
+# - storytold/winit branch `aurora/m0-2`, commit 424eab06 (wl_shell + Maliit);
+# - wgpu-hal 30.0.1 with the Android-EGL-on-Wayland patch (§11.5), which needs a fork or an
+#   upstream PR.
+winit = { path = "/tmp/.private/lifeteo/opencode/storytold-f8b490f" }
+wgpu-hal = { path = "/tmp/.private/lifeteo/opencode/wgpu-hal-aurora-3001" }

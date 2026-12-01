@@ -1,0 +1,2 @@
+# Cross-build staging and rpmbuild topdir (artifacts, never committed).
+/build/

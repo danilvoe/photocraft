@@ -1,0 +1,7 @@
+# Aurora OS armv7hl target for PhotoCraft.
+#
+# cross resolves `dockerfile` relative to this Cross.toml, i.e. the workspace
+# root. The image is built from packaging/aurora/Dockerfile.armv7hl on first
+# use; see packaging/aurora/README.md.
+[target.armv7-unknown-linux-gnueabihf]
+dockerfile = "packaging/aurora/Dockerfile.armv7hl"

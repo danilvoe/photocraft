@@ -108,15 +108,19 @@ packaging/aurora/
 
 - [ ] M0-1. Поднять Platform SDK с **armv7hl build-target** (sysroot для линковки), эмулятор Aurora SDK,
       ключ/сертификат `regular`; доступ к устройству по SSH уже есть.
-- [ ] M0-2. `wl_shell`-ветка в `storytold/winit`: создание окна, `qt_surface_extension`/`zqt_surface_extension`,
-      полноэкранный режим, content orientation, реакция на сворачивание и повторный тап иконки.
-      **Это единственный блокер, который ещё не проверен руками.**
-- [ ] M0-3. Минимальное окно: `eframe` 0.37 + `wgpu` на `Backends::GL` через hybris-EGL (GLES 3.2),
-      первый кадр, `present`, жизнь под иконкой лончера.
+- [x] M0-2. `wl_shell`-ветка в `storytold/winit`: создание окна, `qt_surface_extension`, маппинг.
+      Сделано и проверено на устройстве (ветка `aurora/m0-2`, `docs/aurora-winit-port.md` §11).
+      Полноэкранный режим, content orientation и повторный тап иконки ещё не проверялись.
+- [x] M0-3. Минимальное окно: eframe 0.37 + wgpu на `Backends::GL` через hybris-EGL. Окно 1200×2000
+      с интерфейсом PhotoCraft открывается на устройстве с патчем wgpu-hal (Android-EGL на Wayland,
+      `docs/aurora-winit-port.md` §11.5). Кадры рисует CPU-канвас: GPU-канвас (`set_wgpu`) ещё не
+      подключён, и патч wgpu-hal пока не лежит в репозитории.
 - [ ] M0-4. Текст: фокус в поле egui → Maliit. Механизм на 5.1.6 известен: **D-Bus Maliit**
       (`org.maliit.server` → `/org/maliit/server/address` → интерфейс `com.meego.inputmethod.inputcontext`),
-      протокола `zwp_text_input` в композиторе нет. Задача — повторить в `storytold/winit`: показать/скрыть
-      по фокусу, доставка commit, курсор/выделение, скрытие по «Готово».
+      протокола `zwp_text_input` в композиторе нет. Код моста — фича `wayland-maliit` в
+      `storytold/winit` (`docs/aurora-winit-port.md` §11.1); на устройстве не проверен: без первого
+      кадра `set_ime_allowed` не вызывается. Курсор/выделение Maliit не получает (в протоколе только
+      `updateInputMethodArea` от сервера к клиенту).
       Справка по реализации — из **MIT/Apache-форка winit**, не из GPL-приложения.
 - [ ] M0-5. Масштаб: снять фактический `wl_output.scale`/`geometry`; при `theme_pixel_ratio = 1` проверить
       читаемость при 1.0 и подобрать пользовательскую настройку 100–175 %.
@@ -348,14 +352,14 @@ cargo test -p photocraft-engine --test panic_hunt -- --ignored
 
 | Метрика | Значение | Где мерили |
 |---|---|---|
-| Первый кадр, мс | | |
-| Полный refresh 12 Мп / 24 Мп, мс | | |
-| Фильтр (Gaussian/Sharpen) 24 Мп, мс | | |
-| RSS с открытым документом 12 Мп / 3 слоя | | |
-| Пик RSS, момент отказа аллокации | | |
-| Размер бинарника / RPM | | |
-| Адаптер wgpu (`Adapters: …`) | | |
-| Ввод текста | **D-Bus Maliit** (`com.meego.inputmethod.inputcontext`), подтверждён на устройстве сторонним Rust-портом | строки в установленном бинарнике |
+| Первый кадр, мс | окно открывается; в логе первый кадр CPU-пути 114,8 мс | MVK-T2101, `PHOTOCRAFT_LOG=info` |
+| Полный refresh 12 Мп / 24 Мп, мс | ещё не измерялся: `doc.render` в автоматизации ограничен 2048 px (M0-3) | — |
+| Фильтр (Gaussian/Sharpen) 24 Мп, мс | 4,6 с на весь сценарий: open 24 Мп + 2 duplicate + Gaussian radius 4 | MVK-T2101, `serve --no-gpu` |
+| RSS с открытым документом 12 Мп / 3 слоя | 12 Мп: 302 МБ (CPU), 348 МБ (GPU); 24 Мп + 3 слоя: 1,95 ГБ | MVK-T2101 |
+| Пик RSS, момент отказа аллокации | 1,96 ГБ на 24 Мп + 3 слоя + PNG/PSD; отказа не было | MVK-T2101 |
+| Размер бинарника / RPM | CLI 73 МБ без GPU, 79 МБ с GPU; RPM 24 МБ | `cross` / `rpmbuild` |
+| Адаптер wgpu (`Adapters: …`) | **Mali-G52 (Gl, hardware)** через hybris-EGL; Vulkan нет | MVK-T2101, `serve --gpu` |
+| Ввод текста | **D-Bus Maliit** (`com.meego.inputmethod.inputcontext`), подтверждён на устройстве сторонним Rust-портом; в нашем `winit` ещё не подключён | строки в установленном бинарнике |
 
 ### Вердикт по M2
 
@@ -389,3 +393,38 @@ cargo test -p photocraft-engine --test panic_hunt -- --ignored
 4. Публикация: магазин Авроры, RuStore или только корпоративная поставка (влияет на `manifest.json`).
 5. Кто владелец сборки в CI: self-hosted раннер с Platform SDK или ручная сборка релизов.
 6. Нужен ли `aarch64` вообще (сейчас — нет; меняется только при появлении другого парка устройств).
+
+## 11. Статус M1 на 2026-12-01
+
+M1 собран и проверен на целевом устройстве (MVK-T2101, Aurora 5.1.6.110, armv7hl):
+
+- `photocraft-cli` собран `cross` под `armv7-unknown-linux-gnueabihf`; ELF требует `GLIBC_*` ≤ 2.18
+  и линкуется только с glibc/libgcc.
+- RPM собран rpm 4.16 из Aurora x86_64 target, подписан ключом `regular` (ГОСТ) и прошёл
+  `rpm-validator -p regular` без ошибок.
+- Пакет установлен через APM: `/opt/app/ai.storyteller.photocraft-cli/0.23.1-1`, запуск
+  `/usr/bin/ai.storyteller.photocraft-cli`. Файлы в `$HOME`/`/tmp` на устройстве `noexec`, запуск
+  возможен только из `/opt/app` или `/usr/bin`.
+- На устройстве работают: convert PNG → JPEG/TIFF/PSD/PNG/WebP (0,15–0,35 с на 800×600),
+  headless `serve` (open → inspect → save) и `mcp --headless` (`initialize`, `tools/list`).
+- `serve --gpu` на 8-битном документе поднимает **Mali-G52 (Gl, hardware)** через hybris-EGL и
+  отдаёт кадр, совпадающий с CPU; для 16-битных документов честно сообщает, что нужен CPU.
+- 24 Мп с тремя слоями и Gaussian Blur: 4,6 с и пик RSS 1,95 ГБ; сохранение PNG+PSD — 14,4 с и
+  1,96 ГБ. Это выше бюджета ~1,5 ГБ из §0.1, но 32-битный процесс ещё не падает; лимит документа
+  и тайлы остаются обязательными для M4.
+- Каркас `apps/photocraft-aurora` собран под `armv7hl` (257 МБ, `main` экспортирован), GUI-пакет
+  `ai.storyteller.photocraft` подписан, прошёл `rpm-validator` и установлен через APM.
+  `photocraft --diagnostics` на устройстве отвечает: `Aurora OS: yes`, `arch: arm (32 bit)`,
+  `library check: ok`.
+- Порт `wl_shell`/Maliit в `storytold/winit` (M0-2/M0-4) сделан и проверен на устройстве по
+  `WAYLAND_DEBUG`: окно создаётся ролью `wl_shell`, Qt-расширение подключено, `set_toplevel` и
+  `commit` уходят в композитор (`docs/aurora-winit-port.md` §11).
+- Окно 1200×2000 с интерфейсом PhotoCraft открывается и живёт на устройстве после патча
+  `wgpu-hal` 30.0.1 для Android-EGL на Wayland (`docs/aurora-winit-port.md` §11.5): кадры идут,
+  `wl_shell_surface.ping` получает `pong`. Рисует CPU-канвас; GPU-канвас (`set_wgpu`) ещё не
+  подключён. Ветка winit и патч wgpu-hal пока локальные: для воспроизводимой сборки их нужно
+  отправить в репозитории и заменить path-патчи на `rev`.
+
+Упаковка и проверки описаны в `packaging/aurora/README.md`; разбор переноса `wl_shell`/Maliit —
+в `docs/aurora-winit-port.md`. Следующий шаг — подключить GPU-канвас и проверить Maliit в
+открытом окне (M0-4), затем производительность (M0-6).
