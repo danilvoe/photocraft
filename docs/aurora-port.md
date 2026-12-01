@@ -116,13 +116,10 @@ packaging/aurora/
       `docs/aurora-winit-port.md` §11.5). GPU-канвас подключён: документ 1200×800 идёт по `gpu path`
       (полный кадр 372 мс, первый после открытия — 5,8 с на CPU-композите). Оба форка закреплены в
       `Cargo.toml` через `rev`.
-- [ ] M0-4. Текст: фокус в поле egui → Maliit. Механизм на 5.1.6 известен: **D-Bus Maliit**
-      (`org.maliit.server` → `/org/maliit/server/address` → интерфейс `com.meego.inputmethod.inputcontext`),
-      протокола `zwp_text_input` в композиторе нет. Код моста — фича `wayland-maliit` в
-      `storytold/winit` (`docs/aurora-winit-port.md` §11.1); на устройстве не проверен: без первого
-      кадра `set_ime_allowed` не вызывается. Курсор/выделение Maliit не получает (в протоколе только
-      `updateInputMethodArea` от сервера к клиенту).
-      Справка по реализации — из **MIT/Apache-форка winit**, не из GPL-приложения.
+- [x] M0-4. Текст: фокус в поле egui → Maliit. Код моста — фича `wayland-maliit` в
+      `storytold/winit` (`docs/aurora-winit-port.md` §11.1). Проверено на устройстве: тап в поле
+      показывает экранную клавиатуру, набранный текст появляется в поле. Курсор/выделение Maliit
+      не получает (в протоколе только `updateInputMethodArea` от сервера к клиенту).
 - [ ] M0-5. Масштаб: снять фактический `wl_output.scale`/`geometry`; при `theme_pixel_ratio = 1` проверить
       читаемость при 1.0 и подобрать пользовательскую настройку 100–175 %.
 - [ ] M0-6. Производительность в 32-битном адресном пространстве: 12 и 24 Мп, полный refresh, фильтр,
