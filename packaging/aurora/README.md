@@ -62,7 +62,8 @@ cd packaging/aurora
    пакета, который примет `rpmsign-external` и `rpm-validator`, укажите `AURORA_RPM_CHROOT` —
    корневой каталог Aurora x86_64 из Platform SDK, сборка идёт внутри `chroot` его rpm 4.16;
 5. по флагам — подпись и валидация;
-6. RPM копируется в `build/`, пути печатаются в конце.
+6. RPM копируется в `build/`; после успешной сборки промежуточные `build/stage/` и `build/rpmbuild/`
+   удаляются, при ошибке остаются для разбора.
 
 Результат для 0.23.1:
 

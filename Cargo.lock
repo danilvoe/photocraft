@@ -6641,7 +6641,6 @@ version = "0.23.1"
 dependencies = [
  "craft",
  "craft-develop",
- "craft-develop-model",
  "craft-metadata",
  "criterion",
  "photocraft-color",
@@ -6689,7 +6688,6 @@ dependencies = [
  "photocraft-io",
  "photocraft-raster",
  "photocraft-raw",
- "pollster 1.0.1",
  "rmcp",
  "rustix 1.1.6",
  "schemars",
@@ -6697,7 +6695,6 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
- "wgpu",
 ]
 
 [[package]]
@@ -6838,7 +6835,6 @@ dependencies = [
  "png 0.18.1",
  "rayon",
  "same-file",
- "semver",
  "serde",
  "serde_json",
  "tempfile",
@@ -6874,10 +6870,8 @@ dependencies = [
  "base64 0.22.1",
  "blake3",
  "chrono",
- "craft-cms",
  "craft-image-codecs",
  "craft-xml",
- "flate2",
  "photocraft-algo",
  "photocraft-color",
  "photocraft-compose",
@@ -6886,12 +6880,10 @@ dependencies = [
  "photocraft-format",
  "photocraft-geom",
  "photocraft-io",
- "photocraft-paint",
  "photocraft-raster",
  "photocraft-testkit",
  "photocraft-text",
  "photocraft-vector",
- "rayon",
  "serde",
  "serde_json",
 ]

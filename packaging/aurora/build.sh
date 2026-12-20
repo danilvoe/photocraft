@@ -115,7 +115,21 @@ binary="$repo_root/target/$rust_target/release/photocraft-cli"
 build_dir="$script_dir/build"
 stage="$build_dir/stage"
 rpm_topdir="$build_dir/rpmbuild"
-rm -rf -- "$stage"
+chroot_root="${AURORA_RPM_CHROOT:-}"
+chroot_top=""
+chroot_run=()
+built=0
+cleanup() {
+    local status=$?
+    if [[ -n "$chroot_top" ]]; then
+        "${chroot_run[@]}" rm -rf -- "$chroot_root$chroot_top" || true
+    fi
+    if [[ $status -eq 0 && $built -eq 1 ]]; then
+        rm -rf -- "$stage" "$rpm_topdir"
+    fi
+}
+trap cleanup EXIT
+rm -rf -- "$stage" "$rpm_topdir"
 mkdir -p -- "$stage" \
     "$rpm_topdir/BUILD" "$rpm_topdir/BUILDROOT" \
     "$rpm_topdir/RPMS" "$rpm_topdir/SOURCES" \
@@ -136,7 +150,6 @@ spec="$script_dir/rpm/ai.storyteller.photocraft-cli.spec"
 # Aurora's own rpm 4.16. The Aurora x86_64 target in the Platform SDK is a full
 # rootfs, so build there with `chroot`; a host rpmbuild only makes a package
 # for inspection (its signature header is rejected by the Aurora tools).
-chroot_root="${AURORA_RPM_CHROOT:-}"
 if [[ -n "$chroot_root" ]]; then
     [[ -x "$chroot_root/usr/bin/rpmbuild" ]] ||
         die "AURORA_RPM_CHROOT=$chroot_root has no /usr/bin/rpmbuild"
@@ -145,6 +158,7 @@ if [[ -n "$chroot_root" ]]; then
         command -v sudo >/dev/null 2>&1 || die "AURORA_RPM_CHROOT needs root or sudo"
         run=(sudo)
     fi
+    chroot_run=("${run[@]}")
     chroot_top="/tmp/photocraft-rpm-$$"
     "${run[@]}" mkdir -p -- "$chroot_root$chroot_top"/{BUILD,RPMS,SOURCES,SPECS,BUILDROOT,STAGE}
     "${run[@]}" cp -a -- "$stage/." "$chroot_root$chroot_top/STAGE/"
@@ -186,9 +200,7 @@ shopt -u nullglob
 
 artifact="$build_dir/$(basename -- "${rpms[0]}")"
 cp -f -- "${rpms[0]}" "$artifact"
-if [[ -n "$chroot_root" ]]; then
-    "${run[@]}" rm -rf -- "$chroot_root$chroot_top"
-fi
+built=1
 
 if [[ "${AURORA_SIGN:-0}" == "1" ]]; then
     sdk="${AURORA_PSDK:-$HOME/AuroraPlatformSDK/sdks/aurora_psdk}"
@@ -219,5 +231,4 @@ if [[ "${AURORA_VALIDATE:-0}" == "1" ]]; then
 fi
 
 printf '\nRPM:  %s\n' "$artifact"
-printf 'tree: %s\n' "$rpm_topdir"
 printf 'note: this run built the CLI; the GUI package is built from apps/photocraft-aurora separately.\n'

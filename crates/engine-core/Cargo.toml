@@ -52,9 +52,6 @@ craft-print = { workspace = true }
 # appearance preferences hold.
 craft = { workspace = true, features = ["automation", "color-ui", "keymap", "platform", "settings"] }
 
-# Release tags use the same semantic versions as Cargo.
-semver = "1"
-
 # Chrono reads the browser clock and time-zone offset through its existing JS bindings.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 chrono = { workspace = true, features = ["wasmbind"] }

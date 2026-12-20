@@ -5,6 +5,7 @@
 
 mod cache_units;
 mod cargo_env;
+mod clean;
 mod corpus;
 mod corpus_pins;
 #[cfg(feature = "framework-checks")]
@@ -64,6 +65,8 @@ commands:
                   --pixls (or -p raw) also fetches corpus/pixls and runs the raw corpus tests;
                   --local takes corpus/photoshop and corpus/gimp from the photocraft-corpus authoring clone
   stats [--exact] count tests and lines per crate (--exact: ask the test harness via `-- --list`)
+  clean [--dry-run]
+                  remove generated build artifacts (target/, dist/, book/output/, packaging/aurora/build/)
   parity          Photoshop menu parity; rewrites docs/parity-checklist.md
   i18n-report     report UI translation coverage, the missing strings and the rows kept in English per
                   registered language, from the craft-i18n checkout in CRAFT_I18N_DIR (the last `ci`
@@ -95,6 +98,7 @@ fn main() -> ExitCode {
         Some("corpus") => corpus::cmd(&rest),
         Some("test-corpus") => corpus::test_cmd(&rest),
         Some("stats") => stats::run(&root(), rest.contains(&"--exact")),
+        Some("clean") => clean::run(&root(), &rest),
         Some("parity") => cmd_parity(),
         Some("i18n-report") => cmd_i18n_report(),
         Some("perf") => perf::run(&root(), &rest),
