@@ -665,13 +665,12 @@ M1, потому что там pbuffer.
 ### 11.4. Дальше
 
 1. ~~Патч `wgpu-hal`~~ — сделан, см. §11.5.
-2. Репозиторий для патча: сейчас он живёт локальной копией (`[patch.crates-io]` путём); нужен
-   форк `wgpu` (например, `storytold/wgpu`) или upstream-PR, чтобы сборка была воспроизводимой.
-3. GPU-канвас подключён (`set_wgpu` + `start_compositor`), но на Mali/hybris он пока рисует
-   документ чёрным и стирает только что нарисованный штрих. Поэтому по умолчанию работает
-   проверенный CPU-канвас; GPU включается `PHOTOCRAFT_GPU_CANVAS=1` для отладки (M0-6).
-   `watch_window_device` и `texel_guard` в Aurora-оболочке не устанавливаются: с ними CPU-канвас
-   оставлял белый лист, но терял каждый штрих сразу после рисования.
+2. Репозиторий для патча: форк `danilvoe/wgpu`, ветка `aurora/egl-wayland` (`8d54ee1`),
+   закреплён в `Cargo.toml` через `[patch.crates-io]` и `rev`; осталось оформить upstream-PR.
+3. GPU-канвас и GPU-композитор работают на Mali/hybris после исправления `wgpu-hal` (§11.6) и
+   включены по умолчанию (`set_wgpu` + `start_compositor`); `PHOTOCRAFT_CPU_CANVAS=1` оставляет
+   CPU-канвас для сравнения (M0-6). `watch_window_device` и `texel_guard` в Aurora-оболочке не
+   устанавливаются: с ними CPU-канвас терял каждый штрих сразу после рисования.
 4. Maliit (M0-4): код моста готов, но нужен текст-ввод в открытом окне; проверить `Ime::Commit`
    и скрытие клавиатуры.
 
@@ -696,25 +695,61 @@ Wayland-соединение, создаёт `wl_buffer` в нём и падае
 Проверено на устройстве: окно 1200×2000, интерфейс PhotoCraft виден и живёт; `wl_shell_surface.ping`
 получает `pong`; кадры идут (`wl_surface.attach`/`commit`, frame callbacks, `wl_buffer.release`).
 Документ 1200×800 открывается через `PHOTOCRAFT_OPEN` и рисуется (`gpu_canvas` инициализируется,
-кадр `on the gpu path`, `refresh gpu-full 960000 px`; первый кадр 5,8 с, полный GPU-кадр 372 мс).
-Но на устройстве GPU-канвас показывает документ чёрным и теряет штрих после рисования, поэтому
-по умолчанию остаётся CPU-канвас; GPU — под `PHOTOCRAFT_GPU_CANVAS=1`.
+кадр `on the gpu path`, `refresh gpu-full 960000 px`; первый кадр 5,8 с, полный GPU-кадр ~280 мс).
+Изначально GPU-канвас на Mali показывал документ чёрным; причина и исправление — в §11.6. Сейчас
+GPU-канвас работает и включён по умолчанию, `PHOTOCRAFT_CPU_CANVAS=1` возвращает CPU-путь.
 
 Maliit проверен там же: тап в текстовое поле показывает экранную клавиатуру, набранный текст
 доходит до egui (в поле появляются символы). Позиция каретки Maliit по-прежнему не передаётся —
 см. §11.1 и §9.7.
 
-Патч зафиксирован в форке `danilvoe/wgpu`, ветка `aurora/egl-wayland` (`61cd4f9`):
+Патч (и исправление из §11.6) зафиксирован в форке `danilvoe/wgpu`, ветка
+`aurora/egl-wayland` (`8d54ee1`, поверх `61cd4f9`):
 
 ```toml
-wgpu-hal = { git = "https://github.com/danilvoe/wgpu.git", rev = "61cd4f923fe7f0daef785ff084558685319dde91" }
+wgpu-hal = { git = "https://github.com/danilvoe/wgpu.git", rev = "8d54ee11978c654236835d878418b14eafa97f75" }
 ```
 
 В этой ветке `wgpu-hal/Cargo.toml` использует `naga`/`wgpu-types`/`naga-types`/`wgpu-naga-bridge`
 из crates.io, а не пути workspace: PhotoCraft патчит только `wgpu-hal`, и он должен делить один
 `wgpu-types` с `wgpu-core` 30.0.1 с crates.io. С path-зависимостями Cargo подтянул бы вторую копию
-типов из гита и сборка разошлась бы по типам. Патч также лежит файлом:
-`/tmp/.private/lifeteo/opencode/wgpu-hal-aurora.patch`.
+типов из гита и сборка разошлась бы по типам.
 
 Ветку `aurora/egl-wayland` можно оформить как upstream-PR в `gfx-rs/wgpu`; после мержа форк
 убирается.
+
+### 11.6. Чёрный GPU-канвас на Mali: причина и исправление (M0-3/M0-6)
+
+Симптомы на планшете (Aurora 5.1.6.110, Mali-G52 через hybris EGL): при открытии 8-битного
+PNG 1200×800 сначала работает CPU-фолбэк с картинкой, затем `render path: back on the GPU`, а
+текстура канваса (уровень 0 и все мипы) читается как непрозрачно-чёрная `[0, 0, 0, 255]` (для
+`Rgba16Float` — `(0, 0, 0, 1)`). Эмулятор Aurora 5.2 (Mesa llvmpipe) и headless
+`photocraft-cli serve --gpu` на том же Mali выдавали результат, совпадающий с CPU, поэтому дело
+было не в мипах и не в самом GPU-композиторе.
+
+Проба центра чанка композитора (`pc_compose_chunk`) показала правильный цвет, то есть ошибка была
+в чтении float-текстур через `textureLoad` без привязанного сэмплера (`pc_encode`, `pc_canvas_tile`
+для display curves и проходы GPU-композитора, например слой-коррекция Curves). `wgpu-hal` GLES
+создаёт текстуру с GL-фильтрами по умолчанию — `NEAREST_MIPMAP_LINEAR`/`LINEAR`; раньше он
+сбрасывал их в `NEAREST` только для форматов, которые считал нефильтруемыми, а `Rgba32Float` и
+`Rgba16Float` на Mali в этот список не попадали. У одноуровневой immutable float-текстуры фильтр
+мипмаппинга делает текстуру неполной, и `textureLoad` на Mali возвращает `(0, 0, 0, 1)`. Из-за
+этого чернел и `pc_encode` (канвас), и многослойный GPU-композитор.
+
+Исправление в `wgpu-hal` (`src/gles/device.rs`): при создании любой текстуры сразу ставятся
+`TEXTURE_MIN_FILTER = NEAREST` и `TEXTURE_MAG_FILTER = NEAREST`; реальные сэмплеры WebGPU
+переопределяют состояние объекта текстуры, а `textureLoad` больше не зависит от дефолтного
+мипмаппинг-фильтра. Коммит `8d54ee1` в `danilvoe/wgpu` (ветка `aurora/egl-wayland`), `rev` в
+`Cargo.toml` обновлён. Гипотеза про feedback loop в `separate_mip_targets` не подтвердилась:
+`PHOTOCRAFT_SEPARATE_MIPS=0` на планшете даёт правильные мипы, отдельный Mali-обход убран.
+
+Проверено на планшете:
+
+- простой PNG 1200×800 (`PHOTOCRAFT_OPEN=...`), `render path: back on the GPU`,
+  `gpu-full 960000 px`, центр уровня 0 и всех мипов совпадает с CPU;
+- PSD с adjustment-слоем Curves (многослойный проход GPU-композитора): выход GPU совпадает с CPU
+  (`[160, 160, 160, 255]` на уровне 0 и мипах), в том числе при принудительном `Rgba16Float`;
+- `PHOTOCRAFT_SEPARATE_MIPS=0`: мипы строятся правильно без scratch-текстур.
+
+GPU-канвас в Aurora-оболочке теперь включён по умолчанию; `PHOTOCRAFT_CPU_CANVAS=1` возвращает
+CPU-канвас для сравнения.

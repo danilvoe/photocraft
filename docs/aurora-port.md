@@ -113,9 +113,10 @@ packaging/aurora/
       Полноэкранный режим, content orientation и повторный тап иконки ещё не проверялись.
 - [x] M0-3. Минимальное окно: eframe 0.37 + wgpu на `Backends::GL` через hybris-EGL. Окно 1200×2000
       с интерфейсом PhotoCraft открывается на устройстве с патчем wgpu-hal (Android-EGL на Wayland,
-      `docs/aurora-winit-port.md` §11.5). GPU-канвас подключён, но на Mali/hybris документ чёрный и
-      штрих пропадает, поэтому по умолчанию работает CPU-канвас; GPU — `PHOTOCRAFT_GPU_CANVAS=1`
-      (M0-6). Оба форка закреплены в `Cargo.toml` через `rev`.
+      `docs/aurora-winit-port.md` §11.5). GPU-канвас и GPU-композитор работают на Mali/hybris после
+      исправления `textureLoad` в `wgpu-hal` (§11.6) и включены по умолчанию;
+      `PHOTOCRAFT_CPU_CANVAS=1` возвращает CPU-канвас (M0-6). Оба форка закреплены в `Cargo.toml`
+      через `rev`.
 - [x] M0-4. Текст: фокус в поле egui → Maliit. Код моста — фича `wayland-maliit` в
       `storytold/winit` (`docs/aurora-winit-port.md` §11.1). Проверено на устройстве: тап в поле
       показывает экранную клавиатуру, набранный текст появляется в поле. Курсор/выделение Maliit
@@ -419,10 +420,10 @@ M1 собран и проверен на целевом устройстве (MV
   `commit` уходят в композитор (`docs/aurora-winit-port.md` §11).
 - Окно 1200×2000 с интерфейсом PhotoCraft открывается и живёт на устройстве после патча
   `wgpu-hal` 30.0.1 для Android-EGL на Wayland (`docs/aurora-winit-port.md` §11.5): кадры идут,
-  `wl_shell_surface.ping` получает `pong`. GPU-канвас подключён, но на Mali/hybris документ
-  чёрный и штрих пропадает; по умолчанию работает CPU-канвас.
-  Ветка winit и патч wgpu-hal закреплены в форках `danilvoe/winit` (424eab06) и `danilvoe/wgpu`
-  (61cd4f9).
+  `wl_shell_surface.ping` получает `pong`. GPU-канвас и многослойный GPU-композитор работают на
+  Mali после исправления чтения float-текстур через `textureLoad` (§11.6) и включены по умолчанию.
+  Ветка winit и патчи wgpu-hal закреплены в форках `danilvoe/winit` (424eab06) и `danilvoe/wgpu`
+  (8d54ee1).
 
 Упаковка и проверки описаны в `packaging/aurora/README.md`; разбор переноса `wl_shell`/Maliit —
 в `docs/aurora-winit-port.md`. Следующий шаг — подключить GPU-канвас и проверить Maliit в

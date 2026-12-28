@@ -134,12 +134,11 @@ fn run() -> Result<(), String> {
                 open_startup_file(&mut app, Path::new(&path));
             }
             if let Some(rs) = cc.wgpu_render_state.clone() {
-                // The GPU canvas is wired but not correct on Mali/hybris yet: the document shows
-                // black and a stroke disappears after it is drawn. Keep the proven CPU canvas by
-                // default and let the GPU path be exercised with `PHOTOCRAFT_GPU_CANVAS=1` until
-                // the driver issue is fixed.
-                let gpu_canvas = std::env::var_os("PHOTOCRAFT_GPU_CANVAS").is_some() && std::env::var_os("PHOTOCRAFT_CPU_CANVAS").is_none();
-                if gpu_canvas {
+                // The window always draws through wgpu; hand the same adapter to the document
+                // canvas so it composites on the GPU like the desktop app (the Mali GLES
+                // texel-load issue is fixed in the pinned wgpu-hal, docs/aurora-winit-port.md
+                // §11.6). `PHOTOCRAFT_CPU_CANVAS=1` keeps the CPU canvas for comparison.
+                if std::env::var_os("PHOTOCRAFT_CPU_CANVAS").is_none() {
                     app.set_wgpu(rs);
                     app.start_compositor(&cc.egui_ctx);
                 }
