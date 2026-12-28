@@ -4,7 +4,8 @@
 # Usage: ./build.sh [armv7hl|x86_64]
 #
 # Environment:
-#   AURORA_VERSION=...  override the workspace version read from Cargo.toml
+#   AURORA_RELEASE=...  override the Aurora release number from packaging/aurora/RELEASE
+#   AURORA_VERSION=...  override the complete version read from Cargo.toml + RELEASE
 #   AURORA_GPU=1        keep the optional `gpu` feature (default features are off)
 #   AURORA_HEIF=1       enable HEIF/HEIC support (`heif` feature)
 #   AURORA_SIGN=1       sign the RPM; also needs AURORA_KEY and AURORA_CERT
@@ -35,7 +36,8 @@ Usage: ./build.sh [armv7hl|x86_64]
   x86_64   Aurora SDK/emulator;        target x86_64-unknown-linux-gnu
 
 Environment:
-  AURORA_VERSION   override the version read from the workspace Cargo.toml
+  AURORA_RELEASE   override the Aurora release number from packaging/aurora/RELEASE
+  AURORA_VERSION   override the complete version (workspace version + release)
   AURORA_GPU=1     build with the `gpu` feature
   AURORA_HEIF=1    build with the `heif` feature
   AURORA_SIGN=1    sign the RPM (requires AURORA_KEY and AURORA_CERT)
@@ -75,22 +77,8 @@ esac
 command -v cross >/dev/null 2>&1 || die "cross is not on PATH (cargo install cross)"
 command -v rpmbuild >/dev/null 2>&1 || die "rpmbuild is not on PATH"
 
-if [[ -n "${AURORA_VERSION:-}" ]]; then
-    version="$AURORA_VERSION"
-else
-    # Read [workspace.package] version from the workspace manifest; dependency
-    # version lines elsewhere in the file are ignored.
-    version="$(awk '
-        /^\[workspace\.package\]/ { in_section = 1; next }
-        /^\[/ { in_section = 0 }
-        in_section && /^version = "/ {
-            gsub(/^version = "|"$/, "")
-            print
-            exit
-        }
-    ' "$repo_root/Cargo.toml")"
-fi
-[[ "$version" =~ ^[0-9]+(\.[0-9]+)+$ ]] || die "cannot read a numeric version (got '$version')"
+version="$("$script_dir/version.sh")"
+printf '==> PhotoCraft Aurora %s\n' "$version"
 
 features=()
 if [[ "${AURORA_GPU:-0}" == "1" ]]; then
@@ -107,7 +95,7 @@ if [[ ${#features[@]} -gt 0 ]]; then
 fi
 
 printf '==> cross %s\n' "${cross_args[*]}"
-(cd -- "$repo_root" && cross "${cross_args[@]}")
+(cd -- "$repo_root" && PHOTOCRAFT_OVERRIDE_VERSION="$version" cross "${cross_args[@]}")
 
 binary="$repo_root/target/$rust_target/release/photocraft-cli"
 [[ -f "$binary" ]] || die "cross finished but $binary is missing"

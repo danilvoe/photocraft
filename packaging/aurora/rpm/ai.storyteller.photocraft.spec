@@ -15,7 +15,9 @@
 
 %global debug_package %{nil}
 
-# Set by build.sh from the workspace Cargo.toml; 0.0.0 keeps `rpmspec -P` happy.
+# Set from packaging/aurora/version.sh: the workspace version plus the Aurora
+# release number (packaging/aurora/RELEASE), e.g. 0.23.1.1. The 0.0.0 fallback
+# keeps `rpmspec -P` happy.
 %global aurora_version %{?aurora_version}%{!?aurora_version:0.0.0}
 
 # build.sh exports AURORA_STAGE; a plain rpmbuild falls back to _sourcedir.

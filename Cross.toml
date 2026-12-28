@@ -5,3 +5,8 @@
 # use; see packaging/aurora/README.md.
 [target.armv7-unknown-linux-gnueabihf]
 dockerfile = "packaging/aurora/Dockerfile.armv7hl"
+
+# packaging/aurora/build.sh bakes the Aurora version (workspace version +
+# packaging/aurora/RELEASE) into the binaries via this variable.
+[build.env]
+passthrough = ["PHOTOCRAFT_OVERRIDE_VERSION"]

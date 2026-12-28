@@ -54,8 +54,12 @@ cd packaging/aurora
 
 Шаги:
 
-1. версия читается из `[workspace.package]` в корневом `Cargo.toml` (или берётся из `AURORA_VERSION`);
-2. `cross build -p photocraft-cli --release --target <target> --no-default-features`
+1. версия Авроры — это `<версия workspace>.<номер релиза Авроры>`: база читается из
+   `[workspace.package]` в корневом `Cargo.toml`, номер релиза — из `packaging/aurora/RELEASE`
+   (сейчас `1` → `0.23.1.1`). Номер релиза увеличивается на каждый выпуск пакета для Авроры;
+   `AURORA_RELEASE=N` переопределяет его, `AURORA_VERSION=...` задаёт полную версию явно;
+2. `cross build -p photocraft-cli --release --target <target> --no-default-features` с
+   `PHOTOCRAFT_OVERRIDE_VERSION=<версия Авроры>`, чтобы бинарник показывал ту же версию;
    (опционально `--features gpu,heif`);
 3. бинарник, `.desktop` и иконки копируются в `build/stage/` (иконки — под именем пакета);
 4. `rpmbuild -bb` с временным topdir. По умолчанию используется хостовая сборка (preview); для
@@ -65,17 +69,23 @@ cd packaging/aurora
 6. RPM копируется в `build/`; после успешной сборки промежуточные `build/stage/` и `build/rpmbuild/`
    удаляются, при ошибке остаются для разбора.
 
-Результат для 0.23.1:
+Результат для версии 0.23.1 с релизом Авроры 1:
 
 ```
-packaging/aurora/build/ai.storyteller.photocraft-cli-0.23.1-1.armv7hl.rpm
+packaging/aurora/build/ai.storyteller.photocraft-cli-0.23.1.1-1.armv7hl.rpm
 ```
+
+Полную версию для пакета и `PHOTOCRAFT_OVERRIDE_VERSION` для бинарника печатает
+`packaging/aurora/version.sh`; её же нужно передавать в `--define "aurora_version ..."` при
+сборке GUI-пакета и в `PHOTOCRAFT_OVERRIDE_VERSION` при сборке его бинарника, чтобы
+`--version` на устройстве показывал версию Авроры (`PhotoCraft 0.23.1.1 (Aurora)`).
 
 Переменные окружения:
 
 | Переменная | Значение | Действие |
 |---|---|---|
-| `AURORA_VERSION` | `0.23.1` | переопределить версию из `Cargo.toml` |
+| `AURORA_RELEASE` | `1` | переопределить номер релиза Авроры из `packaging/aurora/RELEASE` |
+| `AURORA_VERSION` | `0.23.1.1` | переопределить полную версию Авроры (для локальных/backport-сборок) |
 | `AURORA_GPU=1` | | включить feature `gpu` (по умолчанию default-фичи выключены) |
 | `AURORA_HEIF=1` | | включить `heif` (HEIC/HEIF) |
 | `AURORA_SIGN=1` | | подписать RPM; нужны `AURORA_KEY` и `AURORA_CERT` |
@@ -101,7 +111,7 @@ install -Dm755 ../../target/armv7-unknown-linux-gnueabihf/release/photocraft-cli
 AURORA_STAGE="$PWD/build/stage" rpmbuild -bb rpm/ai.storyteller.photocraft-cli.spec \
   --define "_topdir $PWD/build/rpmbuild" \
   --define "_sourcedir $PWD/rpm" \
-  --define "aurora_version 0.23.1" \
+  --define "aurora_version 0.23.1.1" \
   --target armv7hl
 ```
 
@@ -217,7 +227,7 @@ rpm-validator -p regular build/*.rpm
 
 ```sh
 gdbus call --system --dest ru.omp.APM --object-path /ru/omp/APM \
-  --method ru.omp.APM.Install /home/defaultuser/Downloads/ai.storyteller.photocraft-cli-0.23.1-1.armv7hl.rpm "{}"
+  --method ru.omp.APM.Install /home/defaultuser/Downloads/ai.storyteller.photocraft-cli-0.23.1.1-1.armv7hl.rpm "{}"
 ```
 
 APM ставит приложение в `/opt/app/ai.storyteller.photocraft-cli/<release>/`, переключает `current`
@@ -274,10 +284,10 @@ done
 |---|---|
 | `cross build -p photocraft-cli --target armv7-unknown-linux-gnueabihf` | OK, 4–6 мин; ELF 32-bit ARM, `GLIBC_*` ≤ 2.18, NEEDED только glibc/libgcc |
 | запуск под `qemu-arm` с sysroot Aurora 5.2.1 | `--version`, convert, `serve`, `mcp` — OK |
-| RPM внутри Aurora x86_64 target (`AURORA_RPM_CHROOT`) | OK: `ai.storyteller.photocraft-cli-0.23.1-1.armv7hl.rpm`, 24 МиБ |
+| RPM внутри Aurora x86_64 target (`AURORA_RPM_CHROOT`) | OK: `ai.storyteller.photocraft-cli-0.23.1.1-1.armv7hl.rpm`, 24 МиБ |
 | `rpmsign-external sign` (ГОСТ, `OPENSSL_ENGINES`) | OK |
 | `rpm-validator -p regular` | 0 ошибок; 2 предупреждения: `-` в `ApplicationName` и пустой `rpath` |
-| установка через APM на устройстве | OK, `/opt/app/ai.storyteller.photocraft-cli/0.23.1-1`, `/usr/bin/ai...` |
+| установка через APM на устройстве | OK, `/opt/app/ai.storyteller.photocraft-cli/0.23.1.1-1`, `/usr/bin/ai...` |
 | convert PNG → JPEG/TIFF/PSD/PNG/WebP на устройстве | OK, 0,15–0,35 с, RSS 92–168 МБ |
 | `serve` (headless control): open → inspect → save | OK, документ 800×600, 16 бит |
 | `mcp --headless`: `initialize`, `tools/list` | OK |

@@ -14,8 +14,9 @@
 
 %global debug_package %{nil}
 
-# Set by build.sh from the workspace Cargo.toml. The 0.0.0 fallback only keeps
-# the file parseable for `rpmspec -P` on its own.
+# Set by build.sh from packaging/aurora/version.sh: the workspace version plus
+# the Aurora release number (packaging/aurora/RELEASE), e.g. 0.23.1.1. The
+# 0.0.0 fallback only keeps the file parseable for `rpmspec -P` on its own.
 %global aurora_version %{?aurora_version}%{!?aurora_version:0.0.0}
 
 # build.sh exports AURORA_STAGE; a plain rpmbuild falls back to _sourcedir.

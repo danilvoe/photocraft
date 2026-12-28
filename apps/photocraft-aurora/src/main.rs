@@ -87,7 +87,7 @@ fn run() -> Result<(), String> {
         return Ok(());
     }
     if flags.version {
-        println!("{APP_NAME} {}", env!("CARGO_PKG_VERSION"));
+        println!("{APP_NAME} {} (Aurora)", photocraft_engine::build_info::VERSION);
         return Ok(());
     }
     if flags.diagnostics {
@@ -107,8 +107,8 @@ fn run() -> Result<(), String> {
     // lines reach a console only once the shell has one; `--diagnostics` is what the device can
     // rely on today.
     log::info!(
-        "PhotoCraft {} on {}: data folder {}, cache folder {}",
-        env!("CARGO_PKG_VERSION"),
+        "PhotoCraft {} (Aurora) on {}: data folder {}, cache folder {}",
+        photocraft_engine::build_info::VERSION,
         std::env::consts::ARCH,
         data_dir.display(),
         cache_dir.display()
@@ -201,7 +201,7 @@ fn print_diagnostics() {
     let aurora = platform::is_aurora();
     let dirs = platform::dirs::current();
     let missing = platform::preflight::missing_here();
-    println!("{APP_NAME} {} (Aurora shell)", env!("CARGO_PKG_VERSION"));
+    println!("{APP_NAME} {} (Aurora shell)", photocraft_engine::build_info::VERSION);
     println!("os: {} ({})", std::env::consts::OS, platform::os_release_name().as_deref().unwrap_or("no /etc/os-release"));
     println!("arch: {} ({} bit)", std::env::consts::ARCH, usize::BITS);
     println!("WAYLAND_DISPLAY: {}", presence("WAYLAND_DISPLAY"));
