@@ -8,7 +8,7 @@ userspace) и `aarch64` (64-битные устройства), а также RP
 | Аргумент `build.sh` | Rust target | RPM arch | Назначение |
 |---|---|---|---|
 | `armv7hl` (по умолчанию) | `armv7-unknown-linux-gnueabihf` | `armv7hl` | планшет MVK-T2101, Aurora 5.1.6 |
-| `aarch64` | `aarch64-unknown-linux-gnu` | `aarch64` | 64-битные устройства Aurora (GUI-пакет `0.23.1.2-1` собран, на устройстве не проверялся) |
+| `aarch64` | `aarch64-unknown-linux-gnu` | `aarch64` | 64-битные устройства Aurora; на Aurora 5.2.1 (Mali-G610) GUI-пакет `0.23.1-7` исправляет запуск EGL 1.4 (`docs/aurora-winit-port.md` §11.8) |
 | `x86_64` | `x86_64-unknown-linux-gnu` | `x86_64` | эмулятор Aurora SDK |
 
 ## Состав каталога
@@ -60,7 +60,7 @@ cd packaging/aurora
 
 1. версия пакета Авроры — это `<версия workspace>-<номер релиза Авроры>` (RPM `Version` и
    `Release`): база читается из `[workspace.package]` в корневом `Cargo.toml`, номер релиза — из
-   `packaging/aurora/RELEASE` (сейчас `5` → `0.23.1-5`). Номер релиза увеличивается на каждый
+   `packaging/aurora/RELEASE` (сейчас `7` → `0.23.1-7`). Номер релиза увеличивается на каждый
    выпуск пакета для Авроры; `AURORA_RELEASE=N` переопределяет его, `AURORA_VERSION=...` задаёт
    полную версию (`<версия>-<релиз>`) явно;
 2. `cross build -p photocraft-cli --release --target <target> --no-default-features` с
@@ -74,23 +74,23 @@ cd packaging/aurora
 6. RPM копируется в `build/`; после успешной сборки промежуточные `build/stage/` и `build/rpmbuild/`
    удаляются, при ошибке остаются для разбора.
 
-Результат для версии 0.23.1 с релизом Авроры 5:
+Результат для версии 0.23.1 с релизом Авроры 6:
 
 ```
-packaging/aurora/build/ru.lifeteo.photocraft-cli-0.23.1-5.armv7hl.rpm
+packaging/aurora/build/ru.lifeteo.photocraft-cli-0.23.1-7.armv7hl.rpm
 ```
 
 Полную версию пакета `<версия>-<релиз>` печатает `packaging/aurora/version.sh`; при сборке
 GUI-пакета её нужно разделить на `--define "aurora_version <версия>"` и
 `--define "aurora_release <релиз>"`, а в `PHOTOCRAFT_OVERRIDE_VERSION` передать целиком, чтобы
-`--version` на устройстве показывал версию Авроры (`PhotoCraft 0.23.1-5 (Aurora)`).
+`--version` на устройстве показывал версию Авроры (`PhotoCraft 0.23.1-7 (Aurora)`).
 
 Переменные окружения:
 
 | Переменная | Значение | Действие |
 |---|---|---|
-| `AURORA_RELEASE` | `5` | переопределить номер релиза Авроры из `packaging/aurora/RELEASE` |
-| `AURORA_VERSION` | `0.23.1-5` | переопределить полную версию Авроры `<версия>-<релиз>` (для локальных/backport-сборок) |
+| `AURORA_RELEASE` | `7` | переопределить номер релиза Авроры из `packaging/aurora/RELEASE` |
+| `AURORA_VERSION` | `0.23.1-7` | переопределить полную версию Авроры `<версия>-<релиз>` (для локальных/backport-сборок) |
 | `AURORA_GPU=1` | | включить feature `gpu` (по умолчанию default-фичи выключены) |
 | `AURORA_HEIF=1` | | включить `heif` (HEIC/HEIF) |
 | `AURORA_SIGN=1` | | подписать RPM; нужны `AURORA_KEY` и `AURORA_CERT` |
@@ -186,9 +186,9 @@ GUI-бинарник экспортирует `main` (флаг линкера `-
 
 Окно открывается на устройстве через `wl_shell` и `qt_surface_extension` — порт в форке
 `danilvoe/winit`, ветка `aurora/m0-2` (`a250f92c`, `docs/aurora-winit-port.md` §11). Первый кадр
-требует патчей `wgpu-hal` 30.0.1 для Android-EGL на Wayland (§11.5) и чтения float-текстур на
-Mali (§11.6); они закреплены в форке `danilvoe/wgpu`, а `apps/photocraft-aurora` включает фичу
-`winit/wayland-maliit`. Окно 1200×2000 с интерфейсом PhotoCraft видно, кадры идут; GPU-канвас и
+требует патчей `wgpu-hal` 30.0.1 для Android-EGL на Wayland (§11.5–11.6, §11.8) и чтения
+float-текстур на Mali (§11.6); они закреплены в форке `danilvoe/wgpu`, а `apps/photocraft-aurora`
+включает фичу `winit/wayland-maliit`. Окно 1200×2000 с интерфейсом PhotoCraft видно, кадры идут; GPU-канвас и
 GPU-композитор работают на Mali и включены по умолчанию.
 
 Своя строка заголовка остаётся, но классических кнопок окна (свернуть, развернуть, закрыть) нет:
@@ -245,7 +245,7 @@ rpm-validator -p regular build/*.rpm
 
 ```sh
 gdbus call --system --dest ru.omp.APM --object-path /ru/omp/APM \
-  --method ru.omp.APM.Install /home/defaultuser/Downloads/ru.lifeteo.photocraft-cli-0.23.1-5.armv7hl.rpm "{}"
+  --method ru.omp.APM.Install /home/defaultuser/Downloads/ru.lifeteo.photocraft-cli-0.23.1-7.armv7hl.rpm "{}"
 ```
 
 APM ставит приложение в `/opt/app/ru.lifeteo.photocraft-cli/<release>/`, переключает `current`
@@ -261,7 +261,7 @@ APM ставит приложение в `/opt/app/ru.lifeteo.photocraft-cli/<re
 | CLI-пакет | да | да |
 | GUI-пакет | да | да |
 | `manifest.json` в корне пакета | нельзя (валидатор отвергает) | можно, с `minOSVersion` |
-| Рендер GUI | GLES через hybris, Vulkan нет | GLES и Vulkan (если ICD есть) |
+| Рендер GUI | GLES через hybris, Vulkan нет | GLES (в т.ч. Mali-G610, EGL 1.4 + platform-wayland, §11.8) или Vulkan, если ICD есть |
 | `.desktop`, иконки, APM | да | да |
 
 - `manifest.json` с `minOSVersion` понимает только Aurora 5.2+. На 5.1 корневой `/manifest.json`
@@ -276,6 +276,10 @@ APM ставит приложение в `/opt/app/ru.lifeteo.photocraft-cli/<re
   Для ветки магазина раскомментируйте `install`/`%files` в спеке.
 - Для 5.1 пакет собирается без манифеста; отсутствие манифеста установку не ломает.
 - Vulkan на 5.1 недоступен (ICD нет), рендер GUI — только GLES через hybris; для CLI это неважно.
+- На Aurora 5.2.1 (aarch64, Mali-G610) Vulkan тоже нет, а EGL 1.4 объявляет
+  `EGL_EXT_platform_wayland` вместо `EGL_KHR_platform_android`: патч `wgpu-hal` `be97dfd`
+  распознаёт такой стек, открывает Wayland-дисплей через `eglGetPlatformDisplayEXT` и принимает
+  presentation tier 1 (`docs/aurora-winit-port.md` §11.8).
 
 ## Иконки
 
@@ -318,23 +322,27 @@ done
 | GUI RPM `0.23.1.2-1` aarch64 (2026-12-29) | `photocraft-aurora` 251 МБ (ELF64 ARM aarch64, `main` экспортирован), подписан regular, `rpm-validator -p regular` — 0 ошибок (1 warning `[rpath]`); на aarch64-устройстве не проверялся |
 | GUI RPM `0.23.1-4` armv7hl (2026-12-29) | `photocraft-aurora` 253 МБ, подписан regular, `rpm-validator -p regular` — 0 ошибок (1 warning `[rpath]`), SHA-256 `1061e095de6a93d575179ec120618d15f0218ba80291284d705bfaa906a249eb`; в бинарнике есть `extraExtraLarge` и маркер миграции шрифта `aurora-ui-font-default-v1`; на устройстве не проверялся (SSH недоступен) |
 | GUI RPM `0.23.1-5` armv7hl (2026-12-29) | `photocraft-aurora` 253 МБ, подписан сертификатом lifteo.ru (regular), `rpm-validator -p regular` — 0 ошибок (1 warning `[rpath]`), SHA-256 `cffe8d551c8d14bb0bed76a4f68e121b182c4daa03ec6cc507558484667133d0`; установлен через APM как `/opt/app/ru.lifeteo.photocraft/0.23.1-5`; на MVK-T2101 (Aurora 5.1.6.110) открыт File › New… при `UI Font Size = Extra Large`: кнопки **Close** и **Create** видны целиком, текст не обрезается; пакет оставлен установленным |
-| GUI RPM `0.23.1-5` aarch64 (2026-12-29) | бинарник `photocraft-aurora` 248 МБ (ELF64 ARM aarch64, `main` экспортирован), RPM 64 МБ, подписан сертификатом lifteo.ru (regular), `rpm-validator -p regular` — 0 ошибок (1 warning `[rpath]`), SHA-256 `bdc03cba13b769dc689223c073d1bfa1c586ec0ef6fea262b8261e8bc31cda62`; на aarch64-устройстве не запускался |
+| GUI RPM `0.23.1-5` aarch64 (2026-12-29) | бинарник `photocraft-aurora` 248 МБ (ELF64 ARM aarch64, `main` экспортирован), RPM 64 МБ, подписан сертификатом lifteo.ru (regular), `rpm-validator -p regular` — 0 ошибок (1 warning `[rpath]`), SHA-256 `bdc03cba13b769dc689223c073d1bfa1c586ec0ef6fea262b8261e8bc31cda62`. На Aurora 5.2.1 (Mali-G610) окно не открылось: `gl not compatible with provided surface`; причина и исправление — `docs/aurora-winit-port.md` §11.8, пакет `0.23.1-6` |
+| GUI RPM `0.23.1-6` aarch64 (2026-12-29) | `photocraft-aurora` 248 МиБ (ELF64 ARM aarch64, `main` экспортирован), RPM 63 МиБ, подписан сертификатом lifteo.ru (regular), `rpmsign-external verify` и `rpm-validator -p regular` — 0 ошибок (1 warning `[rpath]`), SHA-256 `3cc1852f32509e429d8955f42bc3aff4a31ced96a6c14720987187fb3d7a9150`; исправление EGL 1.4 для Aurora 5.2.1/Mali-G610 (`docs/aurora-winit-port.md` §11.8); на «Квадре» (Aurora 5.2.1, Mali-G610, aarch64) упал с `Segmentation fault` после списка расширений EGL (ABI возврата `Display`), исправлено в `0.23.1-7` |
+| GUI RPM `0.23.1-6` armv7hl (2026-12-29) | `photocraft-aurora` 252 МиБ (ELF32 ARM EABI5), RPM 67 МиБ, подписан сертификатом lifteo.ru (regular), `rpmsign-external verify` и `rpm-validator -p regular` — 0 ошибок (1 warning `[rpath]`), SHA-256 `3c0da0d347f27806020085f3b863ec1a012a65bd7abbe46a3509f42c174da674`; установлен через APM как `/opt/app/ru.lifeteo.photocraft/0.23.1-6` на MVK-T2101 (Aurora 5.1.6.110), SHA-256 бинарника в RPM и `/usr/bin/ru.lifeteo.photocraft` совпал, приложение запущено и работает |
+| GUI RPM `0.23.1-7` aarch64 (2026-12-29) | `photocraft-aurora` 248 МиБ (ELF64 ARM aarch64), RPM 63 МиБ, подписан lifteo.ru (regular), `rpmsign-external verify` и `rpm-validator -p regular` — 0 ошибок (1 warning `[rpath]`), SHA-256 `82573d8258f4a3d806550986b73222d6b5545cbccd7c5688899b58d2db1af48d`; исправление EGL 1.4 и ABI возврата `eglGetPlatformDisplay` (`be97dfd`, `docs/aurora-winit-port.md` §11.8); запущен на «Квадре» (Aurora 5.2.1, Mali-G610, aarch64): окно открывается |
+| GUI RPM `0.23.1-7` armv7hl (2026-12-29) | `photocraft-aurora` ELF32 ARM EABI5, RPM 67 МиБ, подписан lifteo.ru (regular), `rpmsign-external verify` и `rpm-validator -p regular` — 0 ошибок (1 warning `[rpath]`), SHA-256 `09fcb03fcf2a1940beab5e8b3de9a50f83a3077ed4639c0292a9cbe52c1bb6b8`; установлен через APM как `/opt/app/ru.lifeteo.photocraft/0.23.1-7` на MVK-T2101 (Aurora 5.1.6.110), SHA-256 бинарника в RPM и `/usr/bin/ru.lifeteo.photocraft` совпал, приложение запущено и работает |
 | UI Font Size на планшете (2026-12-29, `0.23.1-5` armv7hl) | масштабируются типографские роли craft и ширины кнопок диалогов; в New Document при Extra Large подписи `Close`/`Create` не обрезаны |
 | `photocraft --version` / `--diagnostics` на устройстве (2026-12-29) | `PhotoCraft 0.23.1.2 (Aurora)`, `arch: arm (32 bit)`, `Aurora OS: yes`, `library check: ok`, data folder `/srv/shared/ru.lifeteo/photocraft/data` |
 | Maliit + `ime_keyboard_inset` на устройстве (2026-12-29) | приложение открывает документ; фокус в поле поиска (кнопка Search) → `Maliit keyboard inset: 520 pt`, потеря фокуса → `0 pt`; пакет оставлен установленным |
 | `photocraft --diagnostics` на устройстве | OK: `os: linux (Aurora)`, `arch: arm (32 bit)`, `library check: ok` |
 | окно GUI | открывается через `wl_shell` + `qt_surface_extension`; кадры идут, GPU-канвас и GPU-композитор работают на Mali, Maliit показывает клавиатуру и доставляет текст (`docs/aurora-winit-port.md` §11.5–11.6) |
-| `aarch64` | не проверялось: `build.sh aarch64`, `Cross.toml` и `Dockerfile.aarch64` готовы, сборка и запуск на aarch64-устройстве ещё предстоят |
+| `aarch64` | GUI-пакет `0.23.1-7` собран, подписан, проверен валидатором и запущен на «Квадре» (Aurora 5.2.1, Mali-G610): окно открывается. Ранее `0.23.1-5` упёрся в EGL 1.4 (`gl not compatible with provided surface`), а `0.23.1-6` — в segfault ABI `Display`; исправлено в `be97dfd` (§11.8) |
 
 Ограничения измерений: `--gpu` проверялся через `doc.render` для полного 8-битного документа;
-`maxSide` в автоматизации ограничен 2048 px и рисует CPU. Все проверки выше выполнены на `armv7hl`;
-для `aarch64` нужен отдельный прогон на устройстве.
+`maxSide` в автоматизации ограничен 2048 px и рисует CPU. Все проверки выше выполнены на `armv7hl`; на `aarch64`
+проверен запуск `0.23.1-7` на «Квадре» (Aurora 5.2.1, Mali-G610).
 
 ## Ограничения
 
 - Окно GUI открывается (`wl_shell` + `qt_surface_extension`, `docs/aurora-winit-port.md` §11) с
   патчами `wgpu-hal` для Android-EGL на Wayland (§11.5) и чтения float-текстур на Mali (§11.6).
-  Исправления зафиксированы в форках: `danilvoe/wgpu` (`aurora/egl-wayland`, `8d54ee1`) и
+  Исправления зафиксированы в форках: `danilvoe/wgpu` (`aurora/egl-wayland`, `be97dfd`) и
   `danilvoe/winit` (`aurora/m0-2`, `a250f92c`), поэтому сборка повторяется с чистого дерева.
   По умолчанию канвас рисует на GPU; `PHOTOCRAFT_CPU_CANVAS=1` возвращает CPU-канвас для
   сравнения.

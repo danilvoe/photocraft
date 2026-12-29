@@ -7,7 +7,7 @@
 Целевая платформа и протоколы — из `docs/aurora-port.md` §0.1: Aurora 5.1.6.110, Lipstick
 0.46.14 / QtWayland 5.6.3, в композиторе есть `wl_shell`, `qt_surface_extension`, `wl_data_device_manager`,
 `wl_text_input_manager`; нет `xdg_wm_base`, `zwp_text_input_v2/v3`, `zwp_tablet`. Целевые архитектуры —
-проверенный `armv7hl` и обязательный `aarch64` (второй ещё не проверен на устройстве).
+проверенные `armv7hl` (Aurora 5.1.6.110, MVK-T2101) и `aarch64` (Aurora 5.2.1, Mali-G610; после исправления §11.8).
 
 ---
 
@@ -691,7 +691,7 @@ M1, потому что там pbuffer.
 ### 11.4. Дальше
 
 1. ~~Патч `wgpu-hal`~~ — сделан, см. §11.5.
-2. Форк `danilvoe/wgpu`, ветка `aurora/egl-wayland` (`8d54ee1`), закреплён в `Cargo.toml` через
+2. Форк `danilvoe/wgpu`, ветка `aurora/egl-wayland` (`be97dfd`, §11.8), закреплён в `Cargo.toml` через
    `[patch.crates-io]` и `rev`. Upstream-PR откладывается до полной проверки форка на устройстве.
 3. GPU-канвас и GPU-композитор работают на Mali/hybris после исправления `wgpu-hal` (§11.6) и
    включены по умолчанию (`set_wgpu` + `start_compositor`); `PHOTOCRAFT_CPU_CANVAS=1` оставляет
@@ -711,11 +711,12 @@ M1, потому что там pbuffer.
 
 Патч `wgpu-hal` 30.0.1 — 118 строк в `src/gles/egl.rs`:
 
-1. Если `RawDisplayHandle` — Wayland, в клиентских расширениях есть `EGL_KHR_platform_android` и
-   нет `EGL_EXT_platform_wayland`, открыть дисплей через
-   `eglGetPlatformDisplay(EGL_PLATFORM_WAYLAND_KHR, wl_display, NULL)` (символ есть в
-   libhybris-обёртке, хотя версия EGL 1.4) и запомнить `WindowKind::Wayland`, чтобы
-   `configure` создал `wl_egl_window` и `eglCreateWindowSurface`.
+1. Если `RawDisplayHandle` — Wayland, а EGL — Android-производный (`EGL_KHR_platform_android`
+   или platform-wayland без desktop-платформ, §11.8), открыть дисплей через
+   `eglGetPlatformDisplay`/`eglGetPlatformDisplayEXT` с `EGL_PLATFORM_WAYLAND_KHR` и существующим
+   `wl_display` (символ core есть в libhybris-обёртке, хотя версия EGL 1.4; на 5.2 используется
+   `EXT`-имя) и запомнить `WindowKind::Wayland`, чтобы `configure` создал `wl_egl_window` и
+   `eglCreateWindowSurface`.
 2. Разрешить presentation tier 1: у конфигов hybris нет `EGL_NATIVE_RENDERABLE`, а на Linux
    wgpu-hal требовал tier 2.
 
@@ -740,11 +741,11 @@ Maliit (базовая версия моста) проверен там же: т
 передача курсора/цели в `updateWidgetInformation`, `updatePreedit`/`keyEvent` и жест
 `imInitiatedHide` на устройстве отдельно ещё не проверялись — см. §11.1 и §9.7.
 
-Патч (и исправление из §11.6) зафиксирован в форке `danilvoe/wgpu`, ветка
-`aurora/egl-wayland` (`8d54ee1`, поверх `61cd4f9`):
+Патч (и исправления из §11.6 и §11.8) зафиксирован в форке `danilvoe/wgpu`, ветка
+`aurora/egl-wayland` (`be97dfd`, поверх `f4d9d45`, `8d54ee1` и `61cd4f9`):
 
 ```toml
-wgpu-hal = { git = "https://github.com/danilvoe/wgpu.git", rev = "8d54ee11978c654236835d878418b14eafa97f75" }
+wgpu-hal = { git = "https://github.com/danilvoe/wgpu.git", rev = "be97dfd238483dcdf857373757f9c042159c71e7" }
 ```
 
 В этой ветке `wgpu-hal/Cargo.toml` использует `naga`/`wgpu-types`/`naga-types`/`wgpu-naga-bridge`
@@ -808,3 +809,44 @@ CPU-канвас для сравнения.
 Пакет для `aarch64` (`ru.lifeteo.photocraft-0.23.1.2-1.aarch64.rpm`) собран и подписан
 2026-12-29; `main` в нём экспортирован (`build.rs` теперь включает `aarch64`), на
 aarch64-устройстве он ещё не запускался.
+
+### 11.8. Aurora 5.2.1, Mali-G610: EGL 1.4 с platform-wayland (aarch64)
+
+Лог запуска GUI-сборки `0.23.1-5` на aarch64-устройстве с Aurora 5.2.1 и Mali-G610 (ARM, EGL 1.4,
+Vulkan нет) показывает ту же итоговую ошибку, что и в §11.3, но по другой причине:
+
+- клиентские расширения EGL: `EGL_EXT_platform_base`, `EGL_KHR_platform_wayland`,
+  `EGL_EXT_platform_wayland`; `EGL_KHR_platform_android` и `EGL_MESA_platform_surfaceless` **нет**;
+- у дисплея `EGL_WL_bind_wayland_display`, у конфигов окна `EGL_NATIVE_RENDERABLE=0`: tier 2
+  («native-render») не находит конфиг, tier 1 («presentation») находит;
+- прежняя эвристика `android_egl_on_wayland` требовала `EGL_KHR_platform_android` и отсутствия
+  `EGL_EXT_platform_wayland`, поэтому была ложной: tier 1 не принимался
+  (`supports_native_window=false`), GL-адаптер отбрасывался
+  (`gl not compatible with provided surface`);
+- кроме того, при EGL 1.4 без `EGL1_5`-upcast платформенный Wayland-дисплей не открывался:
+  wgpu-hal падал в `eglGetDisplay(DEFAULT_DISPLAY)` с `WindowKind::Unknown`.
+
+Исправление в `danilvoe/wgpu`, ветка `aurora/egl-wayland` (`f4d9d45`, затем `be97dfd`):
+
+1. `embedded_egl_on_wayland` распознаёт Android-производный EGL на Wayland и по
+   `EGL_KHR_platform_android`, и по platform-wayland без desktop-платформ
+   (`EGL_MESA_platform_surfaceless`, `EGL_EXT_platform_x11`, `EGL_EXT_platform_xcb`); для него
+   tier 1 считается презентуемым.
+2. Для такого стека дисплей открывается через `eglGetPlatformDisplay` или
+   `eglGetPlatformDisplayEXT` с `EGL_PLATFORM_WAYLAND_KHR` и существующим `wl_display`; это
+   работает и на EGL 1.4. Surface для Android-EGL на Wayland создаётся с `EGL_BACK_BUFFER`, как на
+   Android.
+3. Юнит-тест `recognises_embedded_egl_on_wayland` покрывает наборы расширений 5.1 (hybris), 5.2
+   (Mali) и desktop Mesa.
+
+Первая версия `f4d9d45` на `aarch64` дала `Segmentation fault` сразу после списка клиентских
+расширений: результат `eglGetPlatformDisplay*` объявлялся как обёртка `khronos_egl::Display`
+(не FFI-safe), и возврат через `extern "system"` ломал ABI на 64-битном ARM. В `be97dfd` возврат
+исправлен на сырой `*mut c_void` с `Display::from_ptr`, а `eglGetPlatformDisplayEXT` пробуется
+раньше core-имени `eglGetPlatformDisplay`.
+
+Проверка: `cargo test -p wgpu-hal --features gles --lib` (в форке) и
+`cargo test -p photocraft-aurora` на хосте. Пакеты `0.23.1-7` для `aarch64` и `armv7hl` собраны,
+подписаны ключом lifteo.ru и прошли `rpm-validator -p regular`; `armv7hl` установлен и запущен на
+MVK-T2101 (Aurora 5.1.6.110). Пакет `0.23.1-7` для `aarch64` проверен на «Квадре»
+(Aurora 5.2.1, Mali-G610): окно открывается, segfault первой версии устранён.

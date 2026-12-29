@@ -30,7 +30,7 @@
 | Что | Значение | Следствие для порта |
 |---|---|---|
 | Модель / SoC | MVK-T2101, Unisoc T618 (UMS512), 8 ядер, NEON (`asimd`) есть | сборка с `+neon` безопасна, `target-cpu` не задавать |
-| Ядро | Linux 5.4.161 **aarch64**, userspace **armv7hl, 32 бита** (`getconf LONG_BIT` = 32) на проверенном планшете | триплеты сборки — `armv7-unknown-linux-gnueabihf` и `aarch64-unknown-linux-gnu` (aarch64 — второй обязательный таргет, ещё не проверен на устройстве) |
+| Ядро | Linux 5.4.161 **aarch64**, userspace **armv7hl, 32 бита** (`getconf LONG_BIT` = 32) на проверенном планшете | триплеты сборки — `armv7-unknown-linux-gnueabihf` и `aarch64-unknown-linux-gnu` (aarch64 проверен на Aurora 5.2.1/Mali-G610, `docs/aurora-winit-port.md` §11.8) |
 | ОС | Aurora 5.1.6.110 «Petropavlovsk-Kamchatsky» | `minOSVersion` = 5.1; Vulkan недоступен (он с 5.2) |
 | glibc / libstdc++ | glibc **2.38**, `libstdc++.so.6.0.30` (GCC 12) | собирать на glibc ≤ 2.38 и GCC 12 (Ubuntu 22.04 + gcc-12) |
 | Память | 3546 МБ RAM, 2199 МБ swap, ~2,3 ГБ доступно; адресное пространство процесса 32-битное | **бюджет документа считать от ~1,5 ГБ**, а не от RAM |
@@ -54,7 +54,7 @@
 | Публикация | магазин Авроры / RuStore / корпоративная поставка | `manifest.json`, `minOSVersion`, сертификат |
 | Минимальная версия ОС | **5.1.6** (фактическая на устройстве) / 5.2 | на 5.1 корневой `/manifest.json` валидатор не принимает |
 | Идентификаторы пакета | **`ru.lifeteo.photocraft`** (GUI) / **`ru.lifeteo.photocraft-cli`** (CLI) | `.desktop`, иконки, `/usr/bin`, `/srv/shared/ru.lifeteo` |
-| Архитектура поставки | **`armv7hl` + `aarch64`** | оба таргета обязательны: `build.sh`, `Cross.toml` и Dockerfile-образы поддерживают оба; aarch64 пока не проверен на устройстве |
+| Архитектура поставки | **`armv7hl` + `aarch64`** | оба таргета обязательны: `build.sh`, `Cross.toml` и Dockerfile-образы поддерживают оба; на aarch64 запуск проверен на Aurora 5.2.1/Mali-G610 (§11.8) |
 
 ---
 
@@ -136,7 +136,7 @@ packaging/aurora/
       `rpm-validator -p regular` → установка через APM → запуск с лончера. Сверить раскладку с уже установленным портом в
       `/opt/app/<id>/<version>/`. Версия пакета для Авроры — `<версия workspace>-<номер релиза
       Авроры>` (RPM `Version` и `Release`); номер релиза хранится в `packaging/aurora/RELEASE` и
-      печатается `packaging/aurora/version.sh` (сейчас `0.23.1-5`).
+      печатается `packaging/aurora/version.sh` (сейчас `0.23.1-7`).
 - [ ] M0-8. Записать результат в §8 и подтвердить план M2.
 
 **DoD:** окно с egui и вводом текста открывается с иконки на планшете; RPM подписан, проходит валидатор и
@@ -290,7 +290,7 @@ dconf read /desktop/sailfish/silica/theme_pixel_ratio
 # 2. Кросс-сборка ARM (armv7hl — проверенный планшет, aarch64 — 64-битные устройства)
 cd packaging/aurora
 ./build.sh armv7hl             # cross под armv7-unknown-linux-gnueabihf
-./build.sh aarch64             # cross под aarch64-unknown-linux-gnu (ещё не проверено на устройстве)
+./build.sh aarch64             # cross под aarch64-unknown-linux-gnu (Aurora 5.2.1 проверена, §11.8)
 
 # 3. Пакет и подпись
 rpmsign-external sign -k "$HOME/AuroraProject/regular_key.pem" \
@@ -459,21 +459,28 @@ M1 собран и проверен на целевом устройстве (MV
   `wl_shell_surface.ping` получает `pong`. GPU-канвас и многослойный GPU-композитор работают на
   Mali после исправления чтения float-текстур через `textureLoad` (§11.6) и включены по умолчанию.
   Ветка winit и патчи wgpu-hal закреплены в форках `danilvoe/winit` (a250f92c) и `danilvoe/wgpu`
-  (8d54ee1).
+  (`be97dfd`; Wayland/EGL 1.4 для Aurora 5.2.1, `docs/aurora-winit-port.md` §11.8).
 
 Упаковка и проверки описаны в `packaging/aurora/README.md`; разбор переноса `wl_shell`/Maliit —
 в `docs/aurora-winit-port.md`. GPU-канвас и ввод текста через Maliit в открытом окне проверены на
 устройстве (`docs/aurora-winit-port.md` §11.5–11.6). Остаются M0-5 (масштаб), M0-6 (производительность и
-32-битный бюджет памяти), M0-7 (пакет и запуск с лончера), а также сборка и проверка таргета **aarch64**
-(M1-1a/M1-2a): `build.sh aarch64`, `Cross.toml` и `packaging/aurora/Dockerfile.aarch64` добавлены, но
-на устройстве aarch64 ещё не собирался и не проверялся. Из M3 частично сделаны M3-1 (встроенный
+32-битный бюджет памяти), M0-7 (пакет и запуск с лончера), а также проверка таргета **aarch64**
+(M1-1a/M1-2a): `build.sh aarch64`, `Cross.toml` и `packaging/aurora/Dockerfile.aarch64` добавлены;
+GUI-пакет для `aarch64` собран; на Aurora 5.2.1/Mali-G610 (`§11.8`) исправление `be97dfd`
+(пакет `0.23.1-7`) проверено на устройстве: окно открывается. Из M3 частично сделаны M3-1 (встроенный
 egui-выбор файлов со стартом в `~/Pictures`) и M3-6 (настройки в data-каталоге). Расширенный
 Maliit-мост и `ime_keyboard_inset` в winit проверены на хосте (231 тест winit, тесты `ui-egui`)
 и на устройстве 2026-12-29 (пакет `0.23.1.2-1`: фокус в поле поиска → Maliit, inset 520 pt;
 потеря фокуса → 0 pt; пакет оставлен установленным). Собран и подписан также GUI-пакет
 `0.23.1.2-1` для `aarch64` (`main` экспортирован); на aarch64-устройстве он не проверялся.
 Пакет `0.23.1-5` (armv7hl) проверен на MVK-T2101: в New Document при Extra Large кнопки
-`Close` и `Create` видны целиком; `0.23.1-5` для `aarch64` собран, подписан и прошёл
-`rpm-validator -p regular`, но на aarch64-устройстве не запускался.
+`Close` и `Create` видны целиком. На aarch64-устройстве с Aurora 5.2.1 и Mali-G610 запуск
+`0.23.1-5` не открыл окно: EGL 1.4 с `EGL_EXT_platform_wayland` не распознавался как
+Android-производный, и wgpu-hal отклонял единственный GL-адаптер (`gl not compatible with
+provided surface`). Это исправлено в `wgpu-hal` `f4d9d45` и `be97dfd`
+(`docs/aurora-winit-port.md` §11.8). Пакеты `0.23.1-7` для `aarch64` и `armv7hl` собраны,
+подписаны ключом lifteo.ru и прошли `rpm-validator -p regular`; `armv7hl` установлен и запущен на
+MVK-T2101 (Aurora 5.1.6.110). Пакет `0.23.1-7` для `aarch64` проверен на «Квадре»
+(Aurora 5.2.1, Mali-G610): окно открывается, segfault `0.23.1-6` устранён.
 Передача курсора/цели, preedit/keyEvent и жест скрытия на устройстве отдельно не проверялись.
 Upstream-PR форков откладываются до полной проверки форка на устройстве.

@@ -379,4 +379,4 @@ egui_inspection = { git = "https://github.com/storytold/egui.git", rev = "07c205
 # - wgpu-hal 30.0.1 with the Android-EGL-on-Wayland and Mali texel-load patches (§11.5/§11.6), on danilvoe/wgpu;
 # - storytold/winit branch `aurora/m0-2`, commit a250f92c (wl_shell + Maliit), on danilvoe/winit.
 winit = { git = "https://github.com/danilvoe/winit.git", rev = "a250f92cadd09c7d02813d26eeaea50693f13e5d" }
-wgpu-hal = { git = "https://github.com/danilvoe/wgpu.git", rev = "8d54ee11978c654236835d878418b14eafa97f75" }
+wgpu-hal = { git = "https://github.com/danilvoe/wgpu.git", rev = "be97dfd238483dcdf857373757f9c042159c71e7" }
