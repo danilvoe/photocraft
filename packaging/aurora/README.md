@@ -60,7 +60,7 @@ cd packaging/aurora
 
 1. версия пакета Авроры — это `<версия workspace>-<номер релиза Авроры>` (RPM `Version` и
    `Release`): база читается из `[workspace.package]` в корневом `Cargo.toml`, номер релиза — из
-   `packaging/aurora/RELEASE` (сейчас `4` → `0.23.1-4`). Номер релиза увеличивается на каждый
+   `packaging/aurora/RELEASE` (сейчас `5` → `0.23.1-5`). Номер релиза увеличивается на каждый
    выпуск пакета для Авроры; `AURORA_RELEASE=N` переопределяет его, `AURORA_VERSION=...` задаёт
    полную версию (`<версия>-<релиз>`) явно;
 2. `cross build -p photocraft-cli --release --target <target> --no-default-features` с
@@ -74,23 +74,23 @@ cd packaging/aurora
 6. RPM копируется в `build/`; после успешной сборки промежуточные `build/stage/` и `build/rpmbuild/`
    удаляются, при ошибке остаются для разбора.
 
-Результат для версии 0.23.1 с релизом Авроры 3:
+Результат для версии 0.23.1 с релизом Авроры 5:
 
 ```
-packaging/aurora/build/ru.lifeteo.photocraft-cli-0.23.1-4.armv7hl.rpm
+packaging/aurora/build/ru.lifeteo.photocraft-cli-0.23.1-5.armv7hl.rpm
 ```
 
 Полную версию пакета `<версия>-<релиз>` печатает `packaging/aurora/version.sh`; при сборке
 GUI-пакета её нужно разделить на `--define "aurora_version <версия>"` и
 `--define "aurora_release <релиз>"`, а в `PHOTOCRAFT_OVERRIDE_VERSION` передать целиком, чтобы
-`--version` на устройстве показывал версию Авроры (`PhotoCraft 0.23.1-4 (Aurora)`).
+`--version` на устройстве показывал версию Авроры (`PhotoCraft 0.23.1-5 (Aurora)`).
 
 Переменные окружения:
 
 | Переменная | Значение | Действие |
 |---|---|---|
-| `AURORA_RELEASE` | `4` | переопределить номер релиза Авроры из `packaging/aurora/RELEASE` |
-| `AURORA_VERSION` | `0.23.1-4` | переопределить полную версию Авроры `<версия>-<релиз>` (для локальных/backport-сборок) |
+| `AURORA_RELEASE` | `5` | переопределить номер релиза Авроры из `packaging/aurora/RELEASE` |
+| `AURORA_VERSION` | `0.23.1-5` | переопределить полную версию Авроры `<версия>-<релиз>` (для локальных/backport-сборок) |
 | `AURORA_GPU=1` | | включить feature `gpu` (по умолчанию default-фичи выключены) |
 | `AURORA_HEIF=1` | | включить `heif` (HEIC/HEIF) |
 | `AURORA_SIGN=1` | | подписать RPM; нужны `AURORA_KEY` и `AURORA_CERT` |
@@ -196,7 +196,9 @@ GPU-композитор работают на Mali и включены по у�
 как политика окна перечитывает раскладку кнопок при получении фокуса (`Services::hide_caption_buttons`).
 Интерфейс по умолчанию использует шрифт Extra Large (20/12): при первом запуске новой версии
 старое значение Small один раз заменяется, а явный выбор Small в Preferences › Interface ›
-UI font size сохраняется. `PHOTOCRAFT_OPEN=/path/to/photo.png`
+UI font size сохраняется. Размер шрифта масштабирует типографские роли craft (размеры, высоту
+строк и ширину полей) и минимальные ширины кнопок диалогов, поэтому подписи `Close`, `OK` и
+`Cancel` остаются целыми, а не обрезаются в `Clo…`. `PHOTOCRAFT_OPEN=/path/to/photo.png`
 открывает один документ при старте: у иконки нет аргументов.
 File › Open и Save используют встроенный egui-выбор файлов (без портала и GTK), стартуя в
 `~/Pictures`; настройки сохраняются в data-каталоге приложения. `PHOTOCRAFT_CPU_CANVAS=1` возвращает
@@ -243,7 +245,7 @@ rpm-validator -p regular build/*.rpm
 
 ```sh
 gdbus call --system --dest ru.omp.APM --object-path /ru/omp/APM \
-  --method ru.omp.APM.Install /home/defaultuser/Downloads/ru.lifeteo.photocraft-cli-0.23.1-4.armv7hl.rpm "{}"
+  --method ru.omp.APM.Install /home/defaultuser/Downloads/ru.lifeteo.photocraft-cli-0.23.1-5.armv7hl.rpm "{}"
 ```
 
 APM ставит приложение в `/opt/app/ru.lifeteo.photocraft-cli/<release>/`, переключает `current`
@@ -315,6 +317,9 @@ done
 | GUI RPM `0.23.1.2-1` armv7hl (2026-12-29) | `photocraft-aurora` 264,5 МБ, подписан regular, `rpm-validator -p regular` — 0 ошибок (1 warning `[rpath]`), установлен через APM как `/opt/app/ru.lifeteo.photocraft/0.23.1.2-1` и оставлен установленным |
 | GUI RPM `0.23.1.2-1` aarch64 (2026-12-29) | `photocraft-aurora` 251 МБ (ELF64 ARM aarch64, `main` экспортирован), подписан regular, `rpm-validator -p regular` — 0 ошибок (1 warning `[rpath]`); на aarch64-устройстве не проверялся |
 | GUI RPM `0.23.1-4` armv7hl (2026-12-29) | `photocraft-aurora` 253 МБ, подписан regular, `rpm-validator -p regular` — 0 ошибок (1 warning `[rpath]`), SHA-256 `1061e095de6a93d575179ec120618d15f0218ba80291284d705bfaa906a249eb`; в бинарнике есть `extraExtraLarge` и маркер миграции шрифта `aurora-ui-font-default-v1`; на устройстве не проверялся (SSH недоступен) |
+| GUI RPM `0.23.1-5` armv7hl (2026-12-29) | `photocraft-aurora` 253 МБ, подписан сертификатом lifteo.ru (regular), `rpm-validator -p regular` — 0 ошибок (1 warning `[rpath]`), SHA-256 `cffe8d551c8d14bb0bed76a4f68e121b182c4daa03ec6cc507558484667133d0`; установлен через APM как `/opt/app/ru.lifeteo.photocraft/0.23.1-5`; на MVK-T2101 (Aurora 5.1.6.110) открыт File › New… при `UI Font Size = Extra Large`: кнопки **Close** и **Create** видны целиком, текст не обрезается; пакет оставлен установленным |
+| GUI RPM `0.23.1-5` aarch64 (2026-12-29) | бинарник `photocraft-aurora` 248 МБ (ELF64 ARM aarch64, `main` экспортирован), RPM 64 МБ, подписан сертификатом lifteo.ru (regular), `rpm-validator -p regular` — 0 ошибок (1 warning `[rpath]`), SHA-256 `bdc03cba13b769dc689223c073d1bfa1c586ec0ef6fea262b8261e8bc31cda62`; на aarch64-устройстве не запускался |
+| UI Font Size на планшете (2026-12-29, `0.23.1-5` armv7hl) | масштабируются типографские роли craft и ширины кнопок диалогов; в New Document при Extra Large подписи `Close`/`Create` не обрезаны |
 | `photocraft --version` / `--diagnostics` на устройстве (2026-12-29) | `PhotoCraft 0.23.1.2 (Aurora)`, `arch: arm (32 bit)`, `Aurora OS: yes`, `library check: ok`, data folder `/srv/shared/ru.lifeteo/photocraft/data` |
 | Maliit + `ime_keyboard_inset` на устройстве (2026-12-29) | приложение открывает документ; фокус в поле поиска (кнопка Search) → `Maliit keyboard inset: 520 pt`, потеря фокуса → `0 pt`; пакет оставлен установленным |
 | `photocraft --diagnostics` на устройстве | OK: `os: linux (Aurora)`, `arch: arm (32 bit)`, `library check: ok` |
