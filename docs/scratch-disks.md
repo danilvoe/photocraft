@@ -85,8 +85,11 @@ separate change built on these guards and memory reservations.
 
 Available RAM is measured in one place, `photocraft_raster::memory::system` (cgroup v1/v2
 limits on Linux, reclaimable pages on macOS, the commit limit on Windows; swap never counts as
-RAM, and an unreadable container limit fails closed). The residency budget and the PSD/PSB and
-layered-TIFF import admission (`photocraft_io::memory`) both read it. While spilling is on and
+RAM, and an unreadable container limit fails closed). A sandbox whose mount namespace has no
+cgroup filesystem (a complete `/proc/self/mountinfo` lists none) exposes no visible cgroup limit:
+host `MemAvailable` applies even when `/sys/fs` is masked and `/sys/fs/cgroup` cannot be stat'ed
+(Flatpak, SailJail). The residency budget and the PSD/PSB and layered-TIFF import admission
+(`photocraft_io::memory`) both read it. While spilling is on and
 not paused, import admission counts the tile pixels of a file against RAM plus the scratch room
 (`spill::scratch_capacity`: the free space above the reserve, within the Scratch Size Limit);
 decode buffers, conversion copies and merged planes still need RAM. With spilling off or

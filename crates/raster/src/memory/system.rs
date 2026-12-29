@@ -206,13 +206,14 @@ pub(super) mod linux {
             MembershipParse::Malformed => return CgroupLimits::Unreadable,
         };
         let mountinfo = std::fs::read_to_string(proc_root.join("self/mountinfo")).ok();
-        // A sandbox with no cgroup filesystem mounted and no `/sys/fs/cgroup` at all (Flatpak) or
-        // only an empty mount-point directory left by `sysfs` shows the process its membership path
-        // but no interface files, so no limit is observable. Failing closed there reported 0 bytes
-        // free and refused every PSD on a machine with tens of GB. Only a present non-empty or
-        // unreadable directory takes the guarded path below: a stat or read_dir that fails for
-        // another reason (permissions, non-directory) leaves a mounted hierarchy possibly present,
-        // so that case stays fail-closed.
+        // A sandbox with no cgroup filesystem mounted and no `/sys/fs/cgroup` visible shows the
+        // process its membership path but no interface files, so no limit is observable: Flatpak
+        // leaves the path absent or as an empty mount-point directory, and SailJail masks `/sys/fs`
+        // with an empty unsearchable directory so even a stat of `/sys/fs/cgroup` is denied.
+        // Failing closed there reported 0 bytes free and refused every PSD on a machine with tens
+        // of GB. It only means no constraint when `mountinfo` parsed completely and lists no cgroup
+        // mount; a present non-empty directory, or a stat/read_dir error on the directory itself
+        // (or a non-directory in its path), still takes the guarded path below and fails closed.
         if sys_root_absent_or_empty(sys_root) && mountinfo.as_deref().is_some_and(lists_mounts_without_cgroup) {
             return CgroupLimits::NotConstrained;
         }
@@ -273,13 +274,15 @@ pub(super) mod linux {
         MembershipParse::Parsed(membership)
     }
 
-    /// Whether `/sys/fs/cgroup` is absent (`ErrorKind::NotFound`) or a readable empty directory.
+    /// Whether `/sys/fs/cgroup` is absent (`ErrorKind::NotFound`), unreachable because an ancestor
+    /// directory is unsearchable (`ErrorKind::PermissionDenied` from the stat), or a readable empty
+    /// directory.
     ///
-    /// Permission errors, non-directory paths, and unreadable directories return `false` and stay
-    /// fail-closed.
+    /// Non-directory paths, other stat errors, and an existing directory whose `read_dir` fails
+    /// return `false` and stay fail-closed.
     pub(super) fn sys_root_absent_or_empty(sys_root: &Path) -> bool {
         match std::fs::metadata(sys_root) {
-            Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+            Err(e) => matches!(e.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied),
             Ok(meta) => meta.is_dir() && std::fs::read_dir(sys_root).is_ok_and(|mut entries| entries.next().is_none()),
         }
     }
@@ -1390,5 +1393,34 @@ mod tests {
             assert!(!absent);
             assert_eq!(limits, linux::CgroupLimits::Unreadable);
         }
+    }
+
+    /// SailJail (firejail) mounts an empty unsearchable directory over `/sys/fs`, so stat of
+    /// `/sys/fs/cgroup` is denied. With a complete `mountinfo` listing no cgroup mount, no limit
+    /// is visible and host `MemAvailable` applies instead of refusing every import as zero-free.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_masked_sys_fs_without_cgroup_mount_reports_host_memory() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let (proc, sys) = fixture("sailjail-masked-sys-fs");
+        write(&proc.join("self/cgroup"), "4:memory:/user.slice/user-100000.slice/session.scope\n0::/user.slice/user-100000.slice/session.scope\n");
+        write(&proc.join("meminfo"), "MemTotal: 3631492 kB\nMemAvailable: 1802580 kB\nSwapFree: 2097152 kB\n");
+        write(
+            &proc.join("self/mountinfo"),
+            "25 20 0:23 / /proc rw - proc proc rw\n40 20 0:17 / /sys ro - sysfs sysfs rw\n41 40 0:21 / /sys/fs rw - tmpfs tmpfs rw\n",
+        );
+        let masked = sys.parent().unwrap();
+        std::fs::set_permissions(masked, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let snap = linux::snapshot_at(&proc, &sys);
+        std::fs::set_permissions(masked, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let inaccessible = std::fs::metadata(&sys).is_err();
+        std::fs::remove_dir_all(proc.parent().unwrap()).unwrap();
+        if !inaccessible {
+            return;
+        }
+        assert_eq!(snap.available_ram, Some(1_802_580 * 1024), "host MemAvailable applies when no cgroup is mounted");
+        assert_eq!(snap.swap_free, Some(2 << 30));
+        assert!(!snap.constraint_unreadable);
     }
 }
