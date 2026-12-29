@@ -4,9 +4,10 @@
 `lmaxyz/winit@aurora`, чего это стоит при переносе в `storytold/winit` 0.30.13, какие API разошлись и в
 каком порядке вести работу M0-2/M0-4. Всё, что не проверено руками, помечено как неизвестное (§9).
 
-Целевая платформа и протоколы — из `docs/aurora-port.md` §0.1: armv7hl, Aurora 5.1.6.110, Lipstick
+Целевая платформа и протоколы — из `docs/aurora-port.md` §0.1: Aurora 5.1.6.110, Lipstick
 0.46.14 / QtWayland 5.6.3, в композиторе есть `wl_shell`, `qt_surface_extension`, `wl_data_device_manager`,
-`wl_text_input_manager`; нет `xdg_wm_base`, `zwp_text_input_v2/v3`, `zwp_tablet`.
+`wl_text_input_manager`; нет `xdg_wm_base`, `zwp_text_input_v2/v3`, `zwp_tablet`. Целевые архитектуры —
+проверенный `armv7hl` и обязательный `aarch64` (второй ещё не проверен на устройстве).
 
 ---
 
@@ -255,7 +256,7 @@ no-op), `theme` (`:644`, `None`).
   собирает Windows/macOS, где `libdbus-sys` упадёт на `pkg_config::probe` (build.rs паникует).
   В порте зависимость должна быть `optional` под фичей и/или в
   `[target.'cfg(all(unix, …))'.dependencies]`.
-- Кросс-сборка armv7hl: либо `libdbus-1-dev` для target в sysroot Platform SDK, либо
+- Кросс-сборка ARM (armv7hl и aarch64): либо `libdbus-1-dev` для target в sysroot Platform SDK, либо
   `dbus = { version = "0.9", features = ["vendored"] }` (в `libdbus-sys/cross_compile.md` это
   рекомендованный путь). Второй вариант убирает и runtime-зависимость от `libdbus-1.so.3`
   на устройстве — важно, потому что наличие этой библиотеки на Авроре не проверено (§9.8).
@@ -393,7 +394,8 @@ Upstream-рефакторингов в ветке **нет**: она не сод
 ### 7.1. Рекомендуемая форма (a)
 
 - Ветка от `craft/0.30.13` (`f8b490f`), один PR «Wayland: Aurora (wl_shell + Maliit)», фича
-  `wayland-aurora` (или `wl-shell`), по умолчанию **выключена**; на armv7hl PhotoCraft включает её.
+  `wayland-aurora` (или `wl-shell`), по умолчанию **выключена**; на ARM-таргетах Aurora (`armv7hl` и `aarch64`)
+PhotoCraft включает её.
 - Внутри фичи — аддитивный код: xdg-путь остаётся компилируемым и тестируемым, `wl_shell` выбирается
   либо `cfg`, либо (лучше для форка) в рантайме по наличию `xdg_wm_base`.
 - Maliit — `optional` зависимость под фичей, `dbus` с `vendored` для кросс-сборки.
@@ -504,11 +506,13 @@ WAYLAND_DISPLAY=… XDG_RUNTIME_DIR=… WAYLAND_DEBUG=1 RUST_LOG=winit=trace ./a
    `/org/maliit/server/address` и говорит на `com.meego.inputmethod.*` — то есть эмулирует Qt input
    context. Достаточно ли этого без Qt-окна/`QInputContext`? На устройстве путь подтверждён сторонним
    Rust-портом (`docs/aurora-port.md` §8), но не нашим кодом.
-7. **Позиция каретки.** `set_ime_cursor_area` пишет только в text-input-v3; Maliit позицию не получает.
-   Нужен ли `updateInputMethodArea` от клиента, или Maliit размещает клавиатуру сам?
+7. **Позиция каретки.** `set_ime_cursor_area` теперь передаётся в Maliit через
+   `updateWidgetInformation(cursorRectangle)` (не для парольных полей), а `updateInputMethodArea`
+   от Maliit преобразуется в `ime_keyboard_inset`; на устройстве это ещё не перепроверено. Выделение
+   Maliit не получает.
 8. **`libdbus-1` на устройстве.** Есть ли `libdbus-1.so.3` и допустима ли она валидатором пакетов?
    Если нет — только `vendored` (статическая сборка) или dlopen.
-9. **Кросс-сборка `dbus`.** Хватает ли `libdbus-1-dev`/`pkg-config` для armv7hl в Platform SDK, или
+9. **Кросс-сборка `dbus`.** Хватает ли `libdbus-1-dev`/`pkg-config` для armv7hl и aarch64 в Platform SDK, или
    вендорить (GCC 12, 32-бит, `+neon`)?
 10. **Эмулятор Aurora SDK.** Есть ли в x86_64-эмуляторе `wl_shell` и Maliit, или M0-2/M0-4 проверяются
     только на планшете?
@@ -525,6 +529,9 @@ WAYLAND_DISPLAY=… XDG_RUNTIME_DIR=… WAYLAND_DEBUG=1 RUST_LOG=winit=trace ./a
 
 ## 10. Чек-лист проверок для PR в `storytold/winit`
 
+PR в апстрим откладывается до полной проверки форка на устройстве (решение оператора, 2026-12-28);
+сначала доводим форк, затем думаем об апстриме. Чек-лист остаётся для этого будущего PR.
+
 ```sh
 cargo test -p winit
 cargo clippy --all-targets -- -D warnings
@@ -532,6 +539,7 @@ cargo check --no-default-features --features wayland,x11
 cargo check --no-default-features --features wayland,x11,wayland-csd-adwaita-notitle
 # кросс (в контейнере packaging/aurora, тот же sysroot/GCC 12):
 cargo check --target armv7-unknown-linux-gnueabihf --no-default-features --features wayland,x11,wayland-aurora
+cargo check --target aarch64-unknown-linux-gnu --no-default-features --features wayland,x11,wayland-aurora
 # на устройстве/эмуляторе:
 WAYLAND_DEBUG=1 RUST_LOG=winit=trace ./aurora-smoke
 ```
@@ -578,7 +586,7 @@ git apply --reject ../aurora-src.patch   # 271 строка reject в 4 файл
    `WindowExtWayland::take_ime_delete_surrounding` из storytold.
 3. Реальный объём — 5 новых файлов на 451 строку, всего ≈800–1000 строк в 10–12 файлах; новых
    зависимостей одна — `maliit 0.1.2` (Apache-2.0) с транзитивным `dbus`/`libdbus-sys`, которую надо
-   сделать опциональной и, для armv7hl, вендорить. Код Авроры `unsafe`-free; главные дефекты для
+   сделать опциональной и, для ARM-таргетов (armv7hl/aarch64), вендорить. Код Авроры `unsafe`-free; главные дефекты для
    исправления при переносе — `InputMethod::new().unwrap()`, жёсткий `set_language("ru")`, мёртвые
    `transform_changed`/`proxy_wake_up`, необрабатываемый `wl_shell_surface::Configure` и магическое
    `visible != 3`.
@@ -598,22 +606,40 @@ git apply --reject ../aurora-src.patch   # 271 строка reject в 4 файл
 | `.../wayland/shell/wl_shell/mod.rs` | привязка `wl_shell`, `get_shell_surface`, `Ping` → `pong`, `Configure` → `WinitState::configure_wl_shell`, `ShellSurfaceData(WlSurface)` в user-data |
 | `.../wayland/shell/wl_shell/window.rs` | обёртка `wl_shell_surface`: `set_toplevel`/`set_maximized`/`set_fullscreen(Default, 0, output)`/`resize`/`_move`/`set_title`/`set_class` |
 | `.../wayland/types/qt_surface_extension.rs` | `qt_surface_extension`: `close` → `CloseRequested`, `onscreen_visibility` → `Focused` (hidden и minimized — не фокус), generic properties — в лог |
-| `.../wayland/maliit_ime/mod.rs` | фича `wayland-maliit`: собственный минимальный клиент Maliit на `dbus 0.9` (`vendored`), без `unwrap`, без `set_language("ru")`, подключение ленивое |
-| `state.rs`, `window/mod.rs`, `window/state.rs` | `ShellWindow` в состоянии окна; CSD/frame/decorations/min-max/geometry — только для xdg; для `wl_shell` нет ожидания первого configure, `set_toplevel` маппит окно, `configure` меняет размер |
+| `.../wayland/maliit_ime/mod.rs` | фича `wayland-maliit`: D-Bus-клиент Maliit (`dbus 0.9`, `vendored`) на ленивом рабочем потоке: `activateContext`/`updateWidgetInformation`/`showInputMethod`/`hideInputMethod`/`reset`, `commitString`/`updatePreedit`/Qt `keyEvent`/`updateInputMethodArea`/`imInitiatedHide`/`activationLostEvent`; reconnect и fallback на `$XDG_RUNTIME_DIR/maliit-server/dbus-socket`; без `unwrap`, без `set_language("ru")` |
+| `.../wayland/maliit_ime/machine.rs` | чистая машина состояний моста: `Inactive`/`Active` с `PanelState`/`PreeditState`, `WidgetInfo` (`cursorRectangle`, `hiddenText`, hints), Qt key mapping, UTF-16→UTF-8 курсор, `keyboard_inset_from_area` (верхняя кромка `y>0` и height-only `y=0`), unit-тесты |
+| `.../wayland/state.rs`, `window/mod.rs`, `window/state.rs`, `platform/wayland.rs` | `ShellWindow`; CSD/frame/decorations/min-max/geometry — только для xdg; для `wl_shell` нет ожидания первого configure, `set_toplevel` маппит окно, `configure` меняет размер; `set_ime_purpose`/`set_ime_cursor_area`/`reset_ime` идут и в Maliit; `WindowExtWayland::ime_keyboard_inset` отдаёт нижний inset клавиатуры в логических точках |
 
 `Cargo.toml`: фича `wayland-maliit = ["wayland", "dep:dbus"]`, зависимость `dbus 0.9.12` с `vendored`
-только в unix-блоке. Фича по умолчанию выключена; `Photocraft` включает её на armv7hl.
+только в unix-блоке. Фича по умолчанию выключена; `Photocraft` включает её на ARM-таргетах Aurora
+(`armv7hl` и `aarch64`).
 
-Ветка зафиксирована в форке `danilvoe/winit`, `aurora/m0-2`, `424eab06`:
+Ветка зафиксирована в форке `danilvoe/winit`, `aurora/m0-2`, `a250f92c` (поверх первого коммита
+`424eab06`):
 
 ```toml
-winit = { git = "https://github.com/danilvoe/winit.git", rev = "424eab06d7a81283e9d0b4d4d072ada6541575d8" }
+winit = { git = "https://github.com/danilvoe/winit.git", rev = "a250f92cadd09c7d02813d26eeaea50693f13e5d" }
 ```
 
-Проверено на хосте: `cargo test`, `cargo clippy --all-targets -- -D warnings`,
-`cargo check --no-default-features --features wayland,x11{,wayland-dlopen,wayland-maliit}`,
-кросс-`cargo check` под armv7hl (включая сборку vendored libdbus). Добавлен тест на разбор
-`onscreen_visibility`.
+Мост Maliit и keyboard inset (2026-12-28): воркер не блокирует цикл событий, `updateWidgetInformation`
+отправляет `cursorRectangle`/`hiddenText`/hints (для `ImePurpose::Password` курсор не публикуется),
+`updatePreedit` и Qt `keyEvent` (семь аргументов) превращаются в `Ime::Preedit`/`KeyboardInput`;
+`imInitiatedHide` оставляет панель скрытой до явного `reset`/смены purpose, `activationLostEvent`
+и обрыв связи присылают `Ime::Disabled` и чистят keyboard area. `updateInputMethodArea` (оконный
+`y>0` на 5.2.0 и height-only `(0,0,w,h)` на 5.2.2) даёт `WindowExtWayland::ime_keyboard_inset`;
+`apps/photocraft-aurora` передаёт её в `Services::keyboard_inset`, а `PhotocraftApp::raw_input_hook`
+— в `RawInput::safe_area_insets.bottom`.
+
+Проверено на хосте (2026-12-28): `cargo test --no-default-features --features wayland,x11,wayland-maliit
+--lib` — 231 passed; `cargo clippy --all-targets --no-default-features --features
+wayland,x11,wayland-maliit -- -D warnings` — чисто; `cargo check` с фичей и без;
+`cargo fmt --all -- --check`; тесты `ui-egui::window_frame_tests` (2 новых). Кросс-проверка под
+armv7hl/aarch64 в этой сессии не перепроверялась, `aarch64-unknown-linux-gnu` ещё не собирался.
+На устройстве (MVK-T2101, Aurora 5.1.6.110, 2026-12-29, пакет `0.23.1.2-1`): приложение
+запускается, фокус в поле поиска показывает Maliit и даёт `Maliit keyboard inset: 520 pt`, потеря
+фокуса возвращает `0 pt` (`WindowExtWayland::ime_keyboard_inset` → `Services::keyboard_inset`).
+Передача курсора/цели (`updateWidgetInformation`), `updatePreedit`/`keyEvent` и скрытие жестом
+`imInitiatedHide` на устройстве отдельно не проверялись.
 
 ### 11.2. Устройство: окно создаётся
 
@@ -665,14 +691,21 @@ M1, потому что там pbuffer.
 ### 11.4. Дальше
 
 1. ~~Патч `wgpu-hal`~~ — сделан, см. §11.5.
-2. Репозиторий для патча: форк `danilvoe/wgpu`, ветка `aurora/egl-wayland` (`8d54ee1`),
-   закреплён в `Cargo.toml` через `[patch.crates-io]` и `rev`; осталось оформить upstream-PR.
+2. Форк `danilvoe/wgpu`, ветка `aurora/egl-wayland` (`8d54ee1`), закреплён в `Cargo.toml` через
+   `[patch.crates-io]` и `rev`. Upstream-PR откладывается до полной проверки форка на устройстве.
 3. GPU-канвас и GPU-композитор работают на Mali/hybris после исправления `wgpu-hal` (§11.6) и
    включены по умолчанию (`set_wgpu` + `start_compositor`); `PHOTOCRAFT_CPU_CANVAS=1` оставляет
    CPU-канвас для сравнения (M0-6). `watch_window_device` и `texel_guard` в Aurora-оболочке не
    устанавливаются: с ними CPU-канвас терял каждый штрих сразу после рисования.
-4. Maliit (M0-4): код моста готов, но нужен текст-ввод в открытом окне; проверить `Ime::Commit`
-   и скрытие клавиатуры.
+4. Maliit (M0-4/M2-6/M4-3): базовая версия проверена на устройстве — тап в поле показывает
+   клавиатуру, набранный текст доходит до egui (`Ime::Commit`/символы в поле). Расширенный мост
+   (§11.1) и `ime_keyboard_inset` проверены на хосте, а на устройстве (2026-12-29, пакет
+   `0.23.1.2-1`) проверены показ клавиатуры по фокусу и inset: 0 → 520 pt → 0 pt. Остаются
+   проверка курсора/цели и `updatePreedit`/`keyEvent` на устройстве, повторный показ клавиатуры
+   после жеста `imInitiatedHide` по тапу, поведение без экранной/с внешней клавиатурой и
+   визуальная перестройка/анимация Layout (сейчас — нижний `safe_area_insets`).
+5. Полноэкранный режим, content orientation/поворот, повторный тап иконки (подъём окна) и
+   `qt_extended_surface` generic properties ещё не проверялись на устройстве.
 
 ### 11.5. Патч wgpu-hal: Android-EGL на Wayland (M0-3)
 
@@ -699,9 +732,13 @@ Wayland-соединение, создаёт `wl_buffer` в нём и падае
 Изначально GPU-канвас на Mali показывал документ чёрным; причина и исправление — в §11.6. Сейчас
 GPU-канвас работает и включён по умолчанию, `PHOTOCRAFT_CPU_CANVAS=1` возвращает CPU-путь.
 
-Maliit проверен там же: тап в текстовое поле показывает экранную клавиатуру, набранный текст
-доходит до egui (в поле появляются символы). Позиция каретки Maliit по-прежнему не передаётся —
-см. §11.1 и §9.7.
+Maliit (базовая версия моста) проверен там же: тап в текстовое поле показывает экранную
+клавиатуру, набранный текст доходит до egui (в поле появляются символы). Расширенный мост
+(`updateWidgetInformation` с курсором, `updatePreedit`, Qt `keyEvent`, `imInitiatedHide`,
+`ime_keyboard_inset`) проверен на хосте (2026-12-28). На устройстве 2026-12-29 (пакет
+`0.23.1.2-1`) проверены показ/скрытие клавиатуры по фокусу и `ime_keyboard_inset` (0 ↔ 520 pt);
+передача курсора/цели в `updateWidgetInformation`, `updatePreedit`/`keyEvent` и жест
+`imInitiatedHide` на устройстве отдельно ещё не проверялись — см. §11.1 и §9.7.
 
 Патч (и исправление из §11.6) зафиксирован в форке `danilvoe/wgpu`, ветка
 `aurora/egl-wayland` (`8d54ee1`, поверх `61cd4f9`):
@@ -715,8 +752,8 @@ wgpu-hal = { git = "https://github.com/danilvoe/wgpu.git", rev = "8d54ee11978c65
 `wgpu-types` с `wgpu-core` 30.0.1 с crates.io. С path-зависимостями Cargo подтянул бы вторую копию
 типов из гита и сборка разошлась бы по типам.
 
-Ветку `aurora/egl-wayland` можно оформить как upstream-PR в `gfx-rs/wgpu`; после мержа форк
-убирается.
+Upstream-PR для `aurora/egl-wayland` откладывается до полной проверки форка на устройстве и в
+PhotoCraft; после мержа в апстрим форк убирается.
 
 ### 11.6. Чёрный GPU-канвас на Mali: причина и исправление (M0-3/M0-6)
 
@@ -753,3 +790,21 @@ PNG 1200×800 сначала работает CPU-фолбэк с картинк
 
 GPU-канвас в Aurora-оболочке теперь включён по умолчанию; `PHOTOCRAFT_CPU_CANVAS=1` возвращает
 CPU-канвас для сравнения.
+
+### 11.7. Проверка на устройстве 2026-12-29 (пакет 0.23.1.2-1)
+
+На MVK-T2101 (Aurora 5.1.6.110, armv7hl) установлен GUI-пакет
+`ru.lifeteo.photocraft-0.23.1.2-1.armv7hl.rpm` через APM, пакет оставлен установленным.
+Первый запуск через RuntimeManager показал системный SailJail-запрос разрешений; после
+«Accept» приложение открылось и открыло `12mp.jpg`. `photocraft --version` — `0.23.1.2 (Aurora)`,
+`--diagnostics` — `Aurora OS: yes`, `arch: arm (32 bit)`, `library check: ok`.
+
+Проверка Maliit: фокус в поле поиска (кнопка Search в правом конце options bar) поднимает
+экранную клавиатуру, приложение получает `WindowExtWayland::ime_keyboard_inset = 520 pt`
+(лог `Maliit keyboard inset: 520 pt`); потеря фокуса возвращает `0 pt`. Передача
+`cursorRectangle`/цели, `updatePreedit`/Qt `keyEvent`, `imInitiatedHide`, внешняя клавиатура и
+визуальная перестройка Layout на устройстве отдельно не проверялись.
+
+Пакет для `aarch64` (`ru.lifeteo.photocraft-0.23.1.2-1.aarch64.rpm`) собран и подписан
+2026-12-29; `main` в нём экспортирован (`build.rs` теперь включает `aarch64`), на
+aarch64-устройстве он ещё не запускался.

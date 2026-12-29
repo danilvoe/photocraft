@@ -14,6 +14,8 @@ name = "photocraft-aurora"
 path = "src/main.rs"
 
 [dependencies]
+# Platform services for the in-app file chooser and the persistent preferences store.
+craft = { workspace = true, features = ["ui", "dialogs", "settings"] }
 photocraft-doc = { workspace = true }
 photocraft-engine = { workspace = true }
 photocraft-io = { workspace = true }

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Print the Aurora package version: <workspace version>.<Aurora release>.
+# Print the Aurora package version: <workspace version>-<Aurora release>.
 #
 # The base version comes from [workspace.package] in the root Cargo.toml; the
-# Aurora release number from packaging/aurora/RELEASE. AURORA_RELEASE overrides
-# the release number, AURORA_VERSION overrides the complete version (for local
-# or backport builds).
+# Aurora release number from packaging/aurora/RELEASE and becomes the RPM
+# Release field. AURORA_RELEASE overrides the release number, AURORA_VERSION
+# overrides the complete version (for local or backport builds).
 set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -35,8 +35,8 @@ else
         release="$(tr -d '[:space:]' < "$script_dir/RELEASE")"
     fi
     [[ "$release" =~ ^[1-9][0-9]*$ ]] || die "Aurora release must be a positive integer (got '$release')"
-    version="$base.$release"
+    version="$base-$release"
 fi
 
-[[ "$version" =~ ^[0-9]+(\.[0-9]+)+$ ]] || die "cannot read a numeric Aurora version (got '$version')"
+[[ "$version" =~ ^[0-9]+(\.[0-9]+)+-[1-9][0-9]*$ ]] || die "cannot read a numeric Aurora version (got '$version')"
 printf '%s\n' "$version"

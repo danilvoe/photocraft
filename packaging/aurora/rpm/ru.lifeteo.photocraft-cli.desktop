@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 X-Nemo-Application-Type=silica-qt5
-Icon=ai.storyteller.photocraft-cli
-Exec=/usr/bin/ai.storyteller.photocraft-cli
+Icon=ru.lifeteo.photocraft-cli
+Exec=/usr/bin/ru.lifeteo.photocraft-cli
 Name=PhotoCraft CLI
 Name[ru]=PhotoCraft CLI
 Comment=Headless PhotoCraft: convert, batch and MCP
@@ -12,7 +12,7 @@ NoDisplay=true
 Categories=Graphics;2DGraphics;RasterGraphics;
 [X-Application]
 Permissions=Pictures;Documents;Downloads;UserDirs;Internet
-OrganizationName=ai.storyteller
+OrganizationName=ru.lifeteo
 ApplicationName=photocraft-cli
 [X-Aurora-Application]
 Orientation=Landscape

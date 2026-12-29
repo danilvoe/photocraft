@@ -1,5 +1,8 @@
 use craft::ui::contract::Show as _;
+use craft::ui::runtime::windows::WindowHost;
 use craft::ui::shell::{Title, TitleBar};
+use craft::window::Layout;
+use craft::window::policy::{Captions, Frame};
 
 use super::{PhotocraftApp, brand};
 
@@ -12,7 +15,11 @@ use super::{PhotocraftApp, brand};
 /// window's title bar and the caption buttons take its ends; with the system's frame it shows the content and no title.
 pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let title = title_text(app);
-    let out = TitleBar::new().show_titled(
+    let mut bar = TitleBar::new();
+    if let Some(frame) = title_bar_frame(app, ui.ctx()) {
+        bar = bar.frame(frame);
+    }
+    let out = bar.show_titled(
         ui,
         Title::new(title),
         |ui, _| {
@@ -28,6 +35,19 @@ pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     if out.close_requested {
         let _ = crate::menus::invoke(app, ui.ctx(), "file.exit", serde_json::json!({}));
     }
+}
+
+/// The frame the bar draws, when the app asks for caption buttons to be left out. On Aurora the
+/// launcher owns the window; the frame policy's focus-time layout refresh can put the desktop's
+/// caption buttons back into `WindowHost`, so the drawn bar clears them on every pass.
+fn title_bar_frame(app: &PhotocraftApp, ctx: &egui::Context) -> Option<Frame> {
+    if !app.services.hide_caption_buttons {
+        return None;
+    }
+    Some(match WindowHost::of(ctx).frame() {
+        Frame::Integrated(captions) => Frame::Integrated(Captions { layout: Layout { left: Vec::new(), right: Vec::new() }, ..captions }),
+        other => other,
+    })
 }
 
 /// The title the bar shows: the active document's name with a dot when it has unsaved changes, or the app name with

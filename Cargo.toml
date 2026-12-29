@@ -377,6 +377,6 @@ egui_demo_lib = { git = "https://github.com/storytold/egui.git", rev = "07c20531
 egui_inspection = { git = "https://github.com/storytold/egui.git", rev = "07c20531f89717e461c0f387dd1f9649553f9321" }
 # Aurora fixes (docs/aurora-winit-port.md §11), both pinned in our forks:
 # - wgpu-hal 30.0.1 with the Android-EGL-on-Wayland and Mali texel-load patches (§11.5/§11.6), on danilvoe/wgpu;
-# - storytold/winit branch `aurora/m0-2`, commit 424eab06 (wl_shell + Maliit), on danilvoe/winit.
-winit = { git = "https://github.com/danilvoe/winit.git", rev = "424eab06d7a81283e9d0b4d4d072ada6541575d8" }
+# - storytold/winit branch `aurora/m0-2`, commit a250f92c (wl_shell + Maliit), on danilvoe/winit.
+winit = { git = "https://github.com/danilvoe/winit.git", rev = "a250f92cadd09c7d02813d26eeaea50693f13e5d" }
 wgpu-hal = { git = "https://github.com/danilvoe/wgpu.git", rev = "8d54ee11978c654236835d878418b14eafa97f75" }

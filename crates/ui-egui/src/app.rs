@@ -294,6 +294,15 @@ impl eframe::App for PhotocraftApp {
         if let Some(window_frame) = self.services.window_frame.as_mut() {
             window_frame();
         }
+        // An overlaying on-screen keyboard (Aurora's Maliit) does not resize the window; keep
+        // content above it through the frame's bottom safe-area inset.
+        if let Some(keyboard_inset) = self.services.keyboard_inset.as_ref() {
+            let inset = keyboard_inset();
+            let bottom = if inset.is_finite() { inset.max(0.0) } else { 0.0 };
+            let mut insets = raw_input.safe_area_insets.unwrap_or_default();
+            insets.0.bottom = bottom;
+            raw_input.safe_area_insets = Some(insets);
+        }
         // Native menu clicks become the commands they fire (see `native_menu`).
         native_menu::poll(self, ctx);
         shortcuts::clipboard_keys(ctx, ctx.text_edit_focused() || self.ui.text_edit.is_some(), raw_input);

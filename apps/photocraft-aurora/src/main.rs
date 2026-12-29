@@ -12,7 +12,8 @@
 //!   failed start.
 //!
 //! Usage: `photocraft [--diagnostics] [--version] [--help]`. `PHOTOCRAFT_OPEN=<file>` opens one
-//! document at start-up, for a device whose launcher passes no arguments.
+//! document at start-up, because a device's launcher passes no arguments; File › Open uses the
+//! in-app file chooser ([`services`]).
 
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
@@ -36,6 +37,9 @@ const WINDOW_SIZE: [f32; 2] = [1200.0, 2000.0];
 /// The smallest the window may be, so it stays usable on a desktop host, where [`WINDOW_SIZE`] is
 /// larger than any monitor.
 const MIN_WINDOW_SIZE: [f32; 2] = [760.0, 480.0];
+
+/// The last keyboard inset logged by the window service, so a per-frame read logs only changes.
+static LAST_KEYBOARD_INSET: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
 
 const USAGE: &str = "\
 Usage: photocraft [options]
@@ -115,7 +119,7 @@ fn run() -> Result<(), String> {
     );
     // The suite's own title bar: an Aurora tablet's compositor may draw no frame of its own. The
     // decision is the one `setup_window` installs below.
-    let decision = window_policy::decide_for(Prefix::new("PHOTOCRAFT"), Backend::from_env(), TitleBarPref::Integrated);
+    let decision = aurora_frame(window_policy::decide_for(Prefix::new("PHOTOCRAFT"), Backend::from_env(), TitleBarPref::Integrated));
     let options = native_options(&decision.frame, data_dir.join("ui.ron"));
     eframe::run_native(
         APP_NAME,
@@ -123,13 +127,27 @@ fn run() -> Result<(), String> {
         Box::new(move |cc| {
             // `setup_window` is `setup_context` plus the look of the frame the decision chose.
             PhotocraftApp::setup_window(&cc.egui_ctx, AppTheme::default(), decision, Some(&data_dir));
-            let mut app = PhotocraftApp::with_context(cc.egui_ctx.clone(), Session::new(), services::native());
+            let mut services = services::native(&cc.egui_ctx, &data_dir);
+            // The Maliit keyboard overlays the window instead of resizing it; expose its bottom
+            // inset so the app can keep panels and text fields above it.
+            if let Some(window) = cc.winit_window().cloned() {
+                services.keyboard_inset = Some(Box::new(move || {
+                    use std::sync::atomic::Ordering;
+                    use winit::platform::wayland::WindowExtWayland as _;
+                    let inset = window.ime_keyboard_inset();
+                    let bits = inset.to_bits();
+                    if LAST_KEYBOARD_INSET.swap(bits, Ordering::Relaxed) != bits {
+                        log::info!("Maliit keyboard inset: {inset} pt");
+                    }
+                    inset
+                }));
+            }
+            let mut app = PhotocraftApp::with_context(cc.egui_ctx.clone(), Session::new(), services);
             app.open_suite(&cc.egui_ctx);
             // The window itself always draws through wgpu; hand the same adapter to the document
-            // canvas so it composites on the GPU instead of the CPU path. The driver workaround
-            // for stale all-zero texels is the one the desktop app installs for every adapter.
-            // The device has no command line from the icon and no file dialog yet (M3), so a
-            // launch can name one document to open: `PHOTOCRAFT_OPEN=/path/to/photo.png`.
+            // canvas so it composites on the GPU instead of the CPU path. The device has no
+            // command line from the icon, so a launch can still name one document to open:
+            // `PHOTOCRAFT_OPEN=/path/to/photo.png`. File › Open uses the in-app chooser (services).
             if let Ok(path) = std::env::var("PHOTOCRAFT_OPEN") {
                 open_startup_file(&mut app, Path::new(&path));
             }
@@ -147,6 +165,16 @@ fn run() -> Result<(), String> {
         }),
     )
     .map_err(|error| format!("the window could not be opened: {error}"))
+}
+
+/// The Aurora window keeps the app's own title bar but drops the classic caption buttons: on a
+/// tablet the launcher manages the window, so minimize, maximize and close have no place in it.
+fn aurora_frame(mut decision: window_policy::Decision) -> window_policy::Decision {
+    if let window_policy::Frame::Integrated(captions) = &mut decision.frame {
+        captions.layout.left.clear();
+        captions.layout.right.clear();
+    }
+    decision
 }
 
 fn native_options(frame: &Frame, persistence_path: PathBuf) -> eframe::NativeOptions {
@@ -252,5 +280,18 @@ mod tests {
         // A document this build can't open must not look opened.
         assert!(parse_args(args(&["photo.png"])).is_err());
         assert!(parse_args(args(&["--safe-gpu"])).is_err());
+    }
+
+    #[test]
+    fn the_aurora_frame_has_no_caption_buttons() {
+        use craft::window::policy::{CaptionFamily, Captions, Decision, Desktop, DesktopKind};
+        let frame = window_policy::Frame::Integrated(Captions {
+            family: CaptionFamily::Generic,
+            layout: craft::window::Layout { left: vec![craft::window::Button::Maximize], right: vec![craft::window::Button::Close] },
+        });
+        let decision = Decision { frame, overridden: None, desktop: Desktop { kind: DesktopKind::Other, ssd: Some(false), gtk_theme: None, icon_theme: None } };
+        let frame = aurora_frame(decision).frame;
+        let empty = matches!(&frame, window_policy::Frame::Integrated(captions) if captions.layout.left.is_empty() && captions.layout.right.is_empty());
+        assert!(empty, "expected an integrated frame without caption buttons, got {frame:?}");
     }
 }

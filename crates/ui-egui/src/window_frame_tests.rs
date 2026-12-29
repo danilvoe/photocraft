@@ -38,3 +38,30 @@ fn no_window_frame_service_is_fine() {
     let ctx = app.ctx().clone();
     eframe::App::raw_input_hook(&mut app, &ctx, &mut egui::RawInput::default());
 }
+
+#[test]
+fn keyboard_inset_is_published_as_the_bottom_safe_area() {
+    let services = Services { keyboard_inset: Some(Box::new(|| 320.0)), ..Default::default() };
+    let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), services);
+    let ctx = app.ctx().clone();
+    let mut raw = egui::RawInput::default();
+    eframe::App::raw_input_hook(&mut app, &ctx, &mut raw);
+    let insets = raw.safe_area_insets.expect("the keyboard inset is published");
+    assert_eq!(insets.0.bottom, 320.0);
+    assert_eq!(insets.0.top, 0.0);
+}
+
+#[test]
+fn hidden_keyboard_clears_the_bottom_safe_area() {
+    let services = Services { keyboard_inset: Some(Box::new(|| 0.0)), ..Default::default() };
+    let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), services);
+    let ctx = app.ctx().clone();
+    let mut raw = egui::RawInput {
+        safe_area_insets: Some(egui::SafeAreaInsets(egui::epaint::MarginF32 { left: 0.0, right: 0.0, top: 24.0, bottom: 320.0 })),
+        ..Default::default()
+    };
+    eframe::App::raw_input_hook(&mut app, &ctx, &mut raw);
+    let insets = raw.safe_area_insets.expect("the inset stays present");
+    assert_eq!(insets.0.bottom, 0.0);
+    assert_eq!(insets.0.top, 24.0);
+}

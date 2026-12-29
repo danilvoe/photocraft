@@ -4,8 +4,8 @@
 порядке идёт работа; оценки этапов — для одного-двух инженеров.
 
 Целевая платформа: **планшет MVK-T2101, ОС Аврора 5.1.6.110**, внешняя периферия (мышь, клавиатура).
-Основная архитектура: **`armv7hl`** (32-битный userspace на aarch64-ядре, Unisoc T618).
-`x86_64` — только эмулятор Aurora SDK; `aarch64` для этого парка не нужен.
+Целевые архитектуры: **`armv7hl`** (32-битный userspace на aarch64-ядре, Unisoc T618 — проверенный стенд) и
+**`aarch64`** (64-битный userspace; нужен для 64-битных устройств Aurora). `x86_64` — только эмулятор Aurora SDK.
 
 Источники фактов: официальная документация портала разработчиков Авроры (SDK, песочница, данные
 пользователя, публичные API, Wayland/Lipstick, валидация пакетов), инспекция этого репозитория и очная
@@ -30,7 +30,7 @@
 | Что | Значение | Следствие для порта |
 |---|---|---|
 | Модель / SoC | MVK-T2101, Unisoc T618 (UMS512), 8 ядер, NEON (`asimd`) есть | сборка с `+neon` безопасна, `target-cpu` не задавать |
-| Ядро | Linux 5.4.161 **aarch64**, userspace **armv7hl, 32 бита** (`getconf LONG_BIT` = 32) | целевой триплет — `armv7-unknown-linux-gnueabihf`, **не aarch64** |
+| Ядро | Linux 5.4.161 **aarch64**, userspace **armv7hl, 32 бита** (`getconf LONG_BIT` = 32) на проверенном планшете | триплеты сборки — `armv7-unknown-linux-gnueabihf` и `aarch64-unknown-linux-gnu` (aarch64 — второй обязательный таргет, ещё не проверен на устройстве) |
 | ОС | Aurora 5.1.6.110 «Petropavlovsk-Kamchatsky» | `minOSVersion` = 5.1; Vulkan недоступен (он с 5.2) |
 | glibc / libstdc++ | glibc **2.38**, `libstdc++.so.6.0.30` (GCC 12) | собирать на glibc ≤ 2.38 и GCC 12 (Ubuntu 22.04 + gcc-12) |
 | Память | 3546 МБ RAM, 2199 МБ swap, ~2,3 ГБ доступно; адресное пространство процесса 32-битное | **бюджет документа считать от ~1,5 ГБ**, а не от RAM |
@@ -53,8 +53,8 @@
 | Pen-ввод | **снят с плана**: на целевом планшете пера нет | −2–3 недели из M4 |
 | Публикация | магазин Авроры / RuStore / корпоративная поставка | `manifest.json`, `minOSVersion`, сертификат |
 | Минимальная версия ОС | **5.1.6** (фактическая на устройстве) / 5.2 | на 5.1 корневой `/manifest.json` валидатор не принимает |
-| Идентификаторы пакета | `ai.storyteller.photocraft` / `ru.<org>.photocraft` | `.desktop`, D-Bus-имя, `/srv/shared/<org>` |
-| Архитектура поставки | **только `armv7hl`** / ещё `aarch64` | второй стенд нужен только если появится парк на aarch64 |
+| Идентификаторы пакета | **`ru.lifeteo.photocraft`** (GUI) / **`ru.lifeteo.photocraft-cli`** (CLI) | `.desktop`, иконки, `/usr/bin`, `/srv/shared/ru.lifeteo` |
+| Архитектура поставки | **`armv7hl` + `aarch64`** | оба таргета обязательны: `build.sh`, `Cross.toml` и Dockerfile-образы поддерживают оба; aarch64 пока не проверен на устройстве |
 
 ---
 
@@ -72,8 +72,9 @@ apps/photocraft-aurora/        L6, новый крейт
   src/platform/theme.rs        масштаб композитора, системный акцент (если доступен)
 
 packaging/aurora/
-  build.sh                     cross-сборка armv7hl + rpmbuild + подпись
-  Dockerfile.armv7hl           Ubuntu 22.04, GCC 12, sysroot Platform SDK (armv7hl build-target)
+  build.sh                     cross-сборка armv7hl/aarch64/x86_64 + rpmbuild + подпись
+  Dockerfile.armv7hl           Ubuntu 22.04, GCC 12, armhf cross toolchain
+  Dockerfile.aarch64           Ubuntu 22.04, GCC 12, aarch64 cross toolchain
   .cargo/config.toml           линкер arm-linux-gnueabihf-gcc-12, --build-id, --export-dynamic
   rpm/<id>.spec                единственный ELF в /usr/bin + desktop + иконки
   rpm/<id>.desktop             Permissions, OrganizationName/ApplicationName, Orientation
@@ -106,8 +107,8 @@ packaging/aurora/
 
 Задачи:
 
-- [ ] M0-1. Поднять Platform SDK с **armv7hl build-target** (sysroot для линковки), эмулятор Aurora SDK,
-      ключ/сертификат `regular`; доступ к устройству по SSH уже есть.
+- [ ] M0-1. Поднять Platform SDK с **armv7hl и aarch64 build-target** (sysroot для линковки), эмулятор
+      Aurora SDK, ключ/сертификат `regular`; доступ к устройству по SSH уже есть.
 - [x] M0-2. `wl_shell`-ветка в `storytold/winit`: создание окна, `qt_surface_extension`, маппинг.
       Сделано и проверено на устройстве (ветка `aurora/m0-2`, `docs/aurora-winit-port.md` §11).
       Полноэкранный режим, content orientation и повторный тап иконки ещё не проверялись.
@@ -118,18 +119,24 @@ packaging/aurora/
       `PHOTOCRAFT_CPU_CANVAS=1` возвращает CPU-канвас (M0-6). Оба форка закреплены в `Cargo.toml`
       через `rev`.
 - [x] M0-4. Текст: фокус в поле egui → Maliit. Код моста — фича `wayland-maliit` в
-      `storytold/winit` (`docs/aurora-winit-port.md` §11.1). Проверено на устройстве: тап в поле
-      показывает экранную клавиатуру, набранный текст появляется в поле. Курсор/выделение Maliit
-      не получает (в протоколе только `updateInputMethodArea` от сервера к клиенту).
+      `storytold/winit` (`docs/aurora-winit-port.md` §11.1). Проверено на устройстве на базовой
+      версии моста: тап в поле показывает экранную клавиатуру, набранный текст появляется в поле.
+      Расширенный мост (2026-12-28) передаёт в Maliit `updateWidgetInformation` с `cursorRectangle`
+      и целью поля (пароль скрыт), обрабатывает `updatePreedit`, Qt `keyEvent`,
+      `imInitiatedHide`/`activationLostEvent`, переподключается после рестарта Maliit и отдаёт
+      `WindowExtWayland::ime_keyboard_inset`; на хосте это покрыто тестами, а на устройстве
+      (2026-12-29, пакет `0.23.1.2-1`) проверены показ/скрытие по фокусу и inset 0 ↔ 520 pt.
+      Передача курсора/цели, `updatePreedit`/`keyEvent` и `imInitiatedHide` на устройстве
+      отдельно не проверялись. Выделение Maliit по-прежнему не передаётся.
 - [ ] M0-5. Масштаб: снять фактический `wl_output.scale`/`geometry`; при `theme_pixel_ratio = 1` проверить
       читаемость при 1.0 и подобрать пользовательскую настройку 100–175 %.
-- [ ] M0-6. Производительность в 32-битном адресном пространстве: 12 и 24 Мп, полный refresh, фильтр,
-      панорама, три слоя. Записать FPS, мс, RSS и момент первого OOM/отказа аллокации.
-- [ ] M0-7. Пакет: `build.sh` → RPM (armv7hl) → `rpmsign-external` → `rpm-validator -p regular` →
-      установка через APM → запуск с лончера. Сверить раскладку с уже установленным портом в
-      `/opt/app/<id>/<version>/`. Версия пакета для Авроры — `<версия workspace>.<номер релиза
-      Авроры>`; номер релиза хранится в `packaging/aurora/RELEASE` и печатается
-      `packaging/aurora/version.sh` (сейчас `0.23.1.1`).
+- [ ] M0-6. Производительность в 32-битном адресном пространстве armv7hl и на aarch64: 12 и 24 Мп,
+      полный refresh, фильтр, панорама, три слоя. Записать FPS, мс, RSS и момент первого OOM/отказа аллокации.
+- [ ] M0-7. Пакет: `build.sh` → RPM (armv7hl; для aarch64 — `./build.sh aarch64`) → `rpmsign-external` →
+      `rpm-validator -p regular` → установка через APM → запуск с лончера. Сверить раскладку с уже установленным портом в
+      `/opt/app/<id>/<version>/`. Версия пакета для Авроры — `<версия workspace>-<номер релиза
+      Авроры>` (RPM `Version` и `Release`); номер релиза хранится в `packaging/aurora/RELEASE` и
+      печатается `packaging/aurora/version.sh` (сейчас `0.23.1-4`).
 - [ ] M0-8. Записать результат в §8 и подтвердить план M2.
 
 **DoD:** окно с egui и вводом текста открывается с иконки на планшете; RPM подписан, проходит валидатор и
@@ -137,11 +144,13 @@ packaging/aurora/
 
 ### M1. Headless-пакет `photocraft-cli` (~1 неделя)
 
-Цель: быстрый полезный результат и проверка ядра на 32-битном ARM без графики.
+Цель: быстрый полезный результат и проверка ядра на ARM (32-битный armv7hl и 64-битный aarch64) без графики.
 
-- [ ] M1-1. `cross`-сборка `photocraft-cli` для **`armv7-unknown-linux-gnueabihf`** (без фичи `gpu` и с ней),
-      с `+neon`.
-- [ ] M1-2. RPM с `/usr/bin/photocraft-cli`, без `.desktop` (или с `Terminal=true` только для dev).
+- [x] M1-1. `cross`-сборка `photocraft-cli` для **`armv7-unknown-linux-gnueabihf`** (без фичи `gpu` и с ней).
+- [ ] M1-1a. То же для **`aarch64-unknown-linux-gnu`** (без `gpu` и с ней): сборка и проверка на aarch64
+      ещё не выполнялись; `build.sh aarch64` и `Dockerfile.aarch64` готовы.
+- [x] M1-2. RPM с `/usr/bin/photocraft-cli`, без `.desktop` (или с `Terminal=true` только для dev).
+- [ ] M1-2a. RPM для `aarch64` (собирается тем же `build.sh aarch64`; не проверялся).
 - [ ] M1-3. Прогнать на устройстве: конвертация JPEG/TIFF/PSD/PNG, `--features heif`, батч по `~/Pictures`,
       MCP-сервер с `--automation-read-root ~/Pictures --automation-write-root ~/Pictures` (правило 18).
 - [ ] M1-4. Зафиксировать время на файл и RSS → базовая линия для M4 и проверка 32-битных лимитов.
@@ -156,10 +165,20 @@ packaging/aurora/
 - [ ] M2-3. accesskit: AT-SPI на устройстве нет — не поднимать D-Bus-адаптер на планшете (тесты
       доступности остаются на хосте, правило 21).
 - [ ] M2-4. Ориентация и масштаб: `Landscape` в `.desktop` + content orientation в окне,
-      `pixels_per_point` ≈ 1.0 с пользовательской поправкой, без хардкода.
+      `pixels_per_point` ≈ 1.0 с пользовательской поправкой, без хардкода. **Частично:** на
+      планшете интерфейс по умолчанию стартует с `UI Font Size = Extra Large` (20/12); старое
+      сохранённое `Small` один раз мигрирует, дальнейший выбор пользователя сохраняется. Кнопок
+      окна (свернуть/развернуть/закрыть) в строке заголовка нет, в том числе после перечитывания
+      раскладки при фокусе.
 - [ ] M2-5. Клавиатура и мышь: Alt/Ctrl-аккорды, колесо, средняя кнопка, курсоры.
 - [ ] M2-6. Maliit: показать/скрыть по фокусу, перестроение Layout под клавиатуру, поведение без клавиатуры
-      (внешняя клавиатура не должна вызывать экранную).
+      (внешняя клавиатура не должна вызывать экранную). **Частично:** мост winit публикует
+      `WindowExtWayland::ime_keyboard_inset`, `Services::keyboard_inset` в `apps/photocraft-aurora`
+      подставляет её в `RawInput::safe_area_insets` (нижний отступ) до раскладки кадра; есть тесты
+      `ui-egui` на публикацию и сброс отступа. На устройстве 2026-12-29 (пакет `0.23.1.2-1`)
+      проверено: фокус в поле поиска → клавиатура Maliit и `Maliit keyboard inset: 520 pt`,
+      потеря фокуса → `0 pt`. После `imInitiatedHide` нужен повторный показ по тапу; поведение с
+      внешней клавиатурой и без Maliit, а также визуальная перестройка Layout не подтверждены.
 - [ ] M2-7. Сворачивание/возврат, потеря/восстановление GPU-устройства (`gpu_status.rs`), выход.
 
 **DoD:** приложение открывается с иконки, показывает документ, рисует кистью мышью, переживает
@@ -168,7 +187,10 @@ packaging/aurora/
 ### M3. Системные сервисы (3–5 недель)
 
 - [ ] M3-1. `Files`: свой egui-браузер (старт в `~/Pictures`, фильтры форматов, «Сохранить как»), плюс
-      понятная ошибка вне разрешённых каталогов. Без `xdg-desktop-portal`, без GTK.
+      понятная ошибка вне разрешённых каталогов. Без `xdg-desktop-portal`, без GTK. **Частично:**
+      `services::native` подключает `craft::dialogs::service::FileService`/`FilePanels` с принудительным
+      встроенным `FileChooser` (`fallback = true`) и стартом в `~/Pictures`; остались явная ошибка вне
+      разрешённых каталогов и проверка на устройстве.
 - [ ] M3-2. Заменить `rfd::MessageDialog` в `apps/photocraft/src/main.rs` и `startup_report.rs` на egui-модал.
 - [ ] M3-3. Буфер обмена: текст и PNG через `wl_data_device` (протокол в композиторе есть); при отказе —
       явное «недоступно». `wlr-data-control` не использовать.
@@ -177,10 +199,13 @@ packaging/aurora/
       (`MimeType` в `.desktop` + обработчик аргументов/интента).
 - [ ] M3-6. Пути и разрешения: `Permissions=Pictures;UserDirs;Internet`, `OrganizationName`/`ApplicationName`,
       `~/Pictures` по умолчанию для Open/Save, `/srv/shared/<org>/...` для настроек и кэша.
-      На `/opt/app/...` не писать — каталог только на чтение.
+      На `/opt/app/...` не писать — каталог только на чтение. **Частично:** `.desktop`, `/srv/shared` и
+      сохранение настроек в data-dir (`SettingsStore`) подключены, Open/Save стартуют в `~/Pictures`;
+      ограничение каталогов на устройстве ещё не проверено.
 - [ ] M3-7. Отключить на Авроре: печать (`craft-print`), апдейтер (`craft-update`), внешний редактор SVG,
       скриншот-интеграции — с пометкой в UI, где функция была.
-- [ ] M3-8. `preflight`: проверка `libEGL`/`libGLESv2`/`libwayland-client` до создания окна.
+- [x] M3-8. `preflight`: проверка `libEGL`/`libGLESv2`/`libwayland-client` до создания окна — сделано
+      (`platform/preflight.rs`, `PHOTOCRAFT_SKIP_LIB_CHECK=1` для обхода, тесты на состав проверки).
 
 **DoD:** полный сценарий «открыть фото из `~/Pictures` → отредактировать → сохранить → скопировать →
 поделиться ссылкой» работает без единого портала и без GTK в зависимостях.
@@ -192,6 +217,9 @@ packaging/aurora/
 - [ ] M4-2. Внешняя клавиатура/мышь: меню-бар и шорткаты остаются, поправить конфликты (Ctrl/Alt-аккорды,
       колесо, средняя кнопка, курсоры).
 - [ ] M4-3. Maliit: при появлении клавиатуры не резервировать место зря, перестраивать Layout.
+      **Частично:** окно/приложение получает нижний inset клавиатуры через `safe_area_insets`;
+      на устройстве 2026-12-29 получение inset (520 pt) проверено, визуальная перестройка и
+      плавный переход ещё впереди.
 - [ ] M4-4. ~~Pen-ввод~~ — снято: в системе только `himax-touchscreen`, `zwp_tablet` в композиторе нет.
       В UI: «давление пера недоступно на этом устройстве».
 - [ ] M4-5. Внешний монитор/док: подтвердить поведение полноэкранного приложения и записать ограничение.
@@ -228,9 +256,9 @@ packaging/aurora/
 | # | Риск | Статус по факту | Влияние | Митигация / триггер |
 |---|---|---|---|---|
 | R1 | Нет `xdg_wm_base`: winit не создаёт окно | **подтверждён**: QtWayland 5.6.3, в композиторе `wl_shell` и `qt_surface_extension`, xdg-shell нет | блокер | ветка `wl_shell` в `storytold/winit` (M0-2); крайний случай — свой бэкенд `wayland-client`+EGL+`egui-wgpu` без eframe |
-| R2 | Текст с экранной клавиатуры | **механизм известен и проверен на устройстве**: D-Bus Maliit (`org.maliit.server`, `com.meego.inputmethod.inputcontext`); `zwp_text_input_v2/v3` в композиторе нет | среднее | M0-4: повторить в `storytold/winit` (справка — MIT/Apache-форк winit); альтернатива — `libmaliit-glib` через dlopen |
+| R2 | Текст с экранной клавиатуры | **механизм проверен на устройстве**: D-Bus Maliit (`org.maliit.server`, `com.meego.inputmethod.inputcontext`); `zwp_text_input_v2/v3` в композиторе нет | среднее | M0-4: мост есть в форке winit; расширенный мост и keyboard inset проверить на устройстве; альтернатива — `libmaliit-glib` через dlopen |
 | R3 | Производительность на Mali-G52 через hybris-EGL | не проверено | высокое | M0-3/M0-6: `Backends::GL`, CPU-путь, предупреждение в статус-баре |
-| R4 | 32-битное адресное пространство и 3,5 ГБ RAM | **новый**: процесс видит ~3 ГБ, документ 24 Мп × слои близко к пределу | высокое | M0-6: лимит документа, тайлы, отказ с сообщением вместо OOM; учитывать 32-битность в тестах (`wasm32` уже держит `usize` = 32 бита) |
+| R4 | Адресное пространство и 3,5 ГБ RAM | **новый**: на armv7hl процесс видит ~3 ГБ, документ 24 Мп × слои близко к пределу; на aarch64 пространство 64-битное, но RAM та же | высокое | M0-6: лимит документа, тайлы, отказ с сообщением вместо OOM; 32-битные ограничения проверять на armv7hl, общий бюджет памяти — на обоих таргетах (`wasm32` уже держит `usize` = 32 бита) |
 | R5 | `manifest.json`/`minOSVersion` ломает установку на 5.1 | по отчёту стороннего порта; на этом устройстве не проверялось | среднее | две сборки или отказ от манифеста; проверить APM на этом устройстве (M0-7) |
 | R6 | glibc/libstdc++ на устройстве | **снят**: glibc 2.38, `libstdc++ 6.0.30` (GCC 12) | — | сборка в Ubuntu 22.04 + gcc-12; проверка `readelf -V`/`objdump -T` |
 | R7 | Ориентация/масштаб | **уточнён**: `theme_pixel_ratio = 1`, EDID пустой | среднее | M0-5/M2-4: снять `wl_output.scale`, дать настройку 100–175 % |
@@ -257,9 +285,10 @@ grep -a -oE "wl_shell|xdg_wm_base|qt_surface_extension|wl_text_input_manager|zwp
 grep -a -oE "OpenGL ES [0-9.]+" /vendor/lib/egl/libGLES_mali.so | sort -u
 dconf read /desktop/sailfish/silica/theme_pixel_ratio
 
-# 2. Кросс-сборка armv7hl (32-битный userspace на aarch64-ядре)
+# 2. Кросс-сборка ARM (armv7hl — проверенный планшет, aarch64 — 64-битные устройства)
 cd packaging/aurora
-./build.sh armv7hl             # cross + sysroot Platform SDK build-target (armv7hl)
+./build.sh armv7hl             # cross под armv7-unknown-linux-gnueabihf
+./build.sh aarch64             # cross под aarch64-unknown-linux-gnu (ещё не проверено на устройстве)
 
 # 3. Пакет и подпись
 rpmsign-external sign -k "$HOME/AuroraProject/regular_key.pem" \
@@ -280,7 +309,7 @@ ssh defaultuser@<планшет> 'tail -f ~/.local/share/photocraft/log.txt'
   из Aurora SDK для линковки не годится;
 - `--export-dynamic` нужен, если лончер ищет `main` в динамических символах;
 - `rpmbuild` брать из Platform SDK, а не хостовый;
-- и x86_64-сборка для эмулятора, и armv7hl для планшета должны собираться GCC 12: на устройстве
+- и x86_64-сборка для эмулятора, и armv7hl/aarch64 для устройств должны собираться GCC 12: на устройстве
   `libstdc++.so.6.0.30` (= GCC 12), а более новый хостовый тулчейн даёт `GLIBCXX_3.4.31` и приложение
   не стартует; glibc на устройстве 2.38 — Ubuntu 22.04 (2.35) подходит с запасом;
 - NEON включать можно: `asimd` есть на всех ядрах T618; CPU-специфичный `target-cpu` не задавать.
@@ -325,8 +354,8 @@ cargo xtask parity             # новые команды
 cargo test -p photocraft-engine --test panic_hunt -- --ignored
 ```
 
-Для крейта `apps/photocraft-aurora` дополнительно: `cargo check --target armv7-unknown-linux-gnueabihf`
-в контейнере сборки.
+Для крейта `apps/photocraft-aurora` дополнительно: `cargo check --target armv7-unknown-linux-gnueabihf` и
+`cargo check --target aarch64-unknown-linux-gnu` в контейнере сборки.
 
 ---
 
@@ -360,7 +389,7 @@ cargo test -p photocraft-engine --test panic_hunt -- --ignored
 | Пик RSS, момент отказа аллокации | 1,96 ГБ на 24 Мп + 3 слоя + PNG/PSD; отказа не было | MVK-T2101 |
 | Размер бинарника / RPM | CLI 73 МБ без GPU, 79 МБ с GPU; RPM 24 МБ | `cross` / `rpmbuild` |
 | Адаптер wgpu (`Adapters: …`) | **Mali-G52 (Gl, hardware)** через hybris-EGL; Vulkan нет | MVK-T2101, `serve --gpu` |
-| Ввод текста | **D-Bus Maliit** (`com.meego.inputmethod.inputcontext`), подтверждён на устройстве сторонним Rust-портом; в нашем `winit` ещё не подключён | строки в установленном бинарнике |
+| Ввод текста | **D-Bus Maliit** (`com.meego.inputmethod.inputcontext`), подтверждён на устройстве; мост в форке `winit` подключён, на устройстве проверены базовая версия и показ/скрытие + `ime_keyboard_inset` 0↔520 pt расширенного моста (2026-12-29) | строки в установленном бинарнике, `docs/aurora-winit-port.md` §11 |
 
 ### Вердикт по M2
 
@@ -375,7 +404,7 @@ cargo test -p photocraft-engine --test panic_hunt -- --ignored
 | Этап | Длительность | Кумулятивно |
 |---|---|---|
 | M0 спайк (wl_shell + GLES + Maliit + RPM) | 1–1,5 недели | 1–1,5 нед |
-| M1 headless CLI (armv7hl) | 1 неделя | 2–2,5 нед |
+| M1 headless CLI (armv7hl + aarch64) | 1 неделя (+ проверка aarch64) | 2–2,5 нед |
 | M2 окно и ввод | 4–6 недель | 6–8,5 нед |
 | M3 системные сервисы | 3–5 недель | 9–13,5 нед |
 | M4 адаптация планшета (без пера) | 1,5–2,5 недели | 10,5–16 нед |
@@ -388,12 +417,15 @@ cargo test -p photocraft-engine --test panic_hunt -- --ignored
 ## 10. Открытые вопросы
 
 1. ~~Pen-ввод~~ — **закрыт**: на устройстве пера нет.
-2. ~~`armv7hl` в первой поставке~~ — **закрыт**: это единственная архитектура устройства.
+2. ~~`armv7hl` в первой поставке~~ — **закрыт**: `armv7hl` — архитектура проверенного планшета; `aarch64` —
+   второй обязательный таргет (см. п.6).
 3. ~~Целевая версия ОС~~ — **закрыт** частично: минимум 5.1.6. Если появится парк на 5.2, ветку
    `wl_shell` всё равно нужно сохранить (работать должно на обеих).
 4. Публикация: магазин Авроры, RuStore или только корпоративная поставка (влияет на `manifest.json`).
 5. Кто владелец сборки в CI: self-hosted раннер с Platform SDK или ручная сборка релизов.
-6. Нужен ли `aarch64` вообще (сейчас — нет; меняется только при появлении другого парка устройств).
+6. ~~Нужен ли `aarch64` вообще~~ — **закрыт: нужен**. Второй обязательный таргет — `aarch64-unknown-linux-gnu`;
+   `build.sh`, `Cross.toml` и `Dockerfile.aarch64` его поддерживают. Сборка и проверка на aarch64-устройстве
+   ещё предстоят (M1-1a/M1-2a).
 
 ## 11. Статус M1 на 2026-12-01
 
@@ -403,8 +435,8 @@ M1 собран и проверен на целевом устройстве (MV
   и линкуется только с glibc/libgcc.
 - RPM собран rpm 4.16 из Aurora x86_64 target, подписан ключом `regular` (ГОСТ) и прошёл
   `rpm-validator -p regular` без ошибок.
-- Пакет установлен через APM: `/opt/app/ai.storyteller.photocraft-cli/0.23.1-1`, запуск
-  `/usr/bin/ai.storyteller.photocraft-cli`. Файлы в `$HOME`/`/tmp` на устройстве `noexec`, запуск
+- Пакет установлен через APM: `/opt/app/ru.lifeteo.photocraft-cli/0.23.1-1`, запуск
+  `/usr/bin/ru.lifeteo.photocraft-cli`. Файлы в `$HOME`/`/tmp` на устройстве `noexec`, запуск
   возможен только из `/opt/app` или `/usr/bin`.
 - На устройстве работают: convert PNG → JPEG/TIFF/PSD/PNG/WebP (0,15–0,35 с на 800×600),
   headless `serve` (open → inspect → save) и `mcp --headless` (`initialize`, `tools/list`).
@@ -414,7 +446,7 @@ M1 собран и проверен на целевом устройстве (MV
   1,96 ГБ. Это выше бюджета ~1,5 ГБ из §0.1, но 32-битный процесс ещё не падает; лимит документа
   и тайлы остаются обязательными для M4.
 - Каркас `apps/photocraft-aurora` собран под `armv7hl` (257 МБ, `main` экспортирован), GUI-пакет
-  `ai.storyteller.photocraft` подписан, прошёл `rpm-validator` и установлен через APM.
+  `ru.lifeteo.photocraft` подписан, прошёл `rpm-validator` и установлен через APM.
   `photocraft --diagnostics` на устройстве отвечает: `Aurora OS: yes`, `arch: arm (32 bit)`,
   `library check: ok`.
 - Порт `wl_shell`/Maliit в `storytold/winit` (M0-2/M0-4) сделан и проверен на устройстве по
@@ -424,9 +456,19 @@ M1 собран и проверен на целевом устройстве (MV
   `wgpu-hal` 30.0.1 для Android-EGL на Wayland (`docs/aurora-winit-port.md` §11.5): кадры идут,
   `wl_shell_surface.ping` получает `pong`. GPU-канвас и многослойный GPU-композитор работают на
   Mali после исправления чтения float-текстур через `textureLoad` (§11.6) и включены по умолчанию.
-  Ветка winit и патчи wgpu-hal закреплены в форках `danilvoe/winit` (424eab06) и `danilvoe/wgpu`
+  Ветка winit и патчи wgpu-hal закреплены в форках `danilvoe/winit` (a250f92c) и `danilvoe/wgpu`
   (8d54ee1).
 
 Упаковка и проверки описаны в `packaging/aurora/README.md`; разбор переноса `wl_shell`/Maliit —
-в `docs/aurora-winit-port.md`. Следующий шаг — подключить GPU-канвас и проверить Maliit в
-открытом окне (M0-4), затем производительность (M0-6).
+в `docs/aurora-winit-port.md`. GPU-канвас и ввод текста через Maliit в открытом окне проверены на
+устройстве (`docs/aurora-winit-port.md` §11.5–11.6). Остаются M0-5 (масштаб), M0-6 (производительность и
+32-битный бюджет памяти), M0-7 (пакет и запуск с лончера), а также сборка и проверка таргета **aarch64**
+(M1-1a/M1-2a): `build.sh aarch64`, `Cross.toml` и `packaging/aurora/Dockerfile.aarch64` добавлены, но
+на устройстве aarch64 ещё не собирался и не проверялся. Из M3 частично сделаны M3-1 (встроенный
+egui-выбор файлов со стартом в `~/Pictures`) и M3-6 (настройки в data-каталоге). Расширенный
+Maliit-мост и `ime_keyboard_inset` в winit проверены на хосте (231 тест winit, тесты `ui-egui`)
+и на устройстве 2026-12-29 (пакет `0.23.1.2-1`: фокус в поле поиска → Maliit, inset 520 pt;
+потеря фокуса → 0 pt; пакет оставлен установленным). Собран и подписан также GUI-пакет
+`0.23.1.2-1` для `aarch64` (`main` экспортирован); на aarch64-устройстве он не проверялся.
+Передача курсора/цели, preedit/keyEvent и жест скрытия на устройстве отдельно не проверялись.
+Upstream-PR форков откладываются до полной проверки форка на устройстве.

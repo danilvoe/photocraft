@@ -68,7 +68,7 @@ PhotoCraft is a native image editor in Rust (egui/eframe on wgpu; the web build 
 Layout, by layer (`cargo xtask layers` checks it; register new crates in `xtask/src/layers.rs`):
 
 - `crates/geom color raster`: L0, with the standalone L0 crates `ipp raw tablet` (no workspace dependencies). `doc`: L1. `ops paint algo text vector`: L2. `compose gpu format`: L3. `io plugins`: L4. `engine`: L5, the session and command registry. `ui-egui automation`: L6, the egui shell and MCP server. `testkit` and `oil-round-proof` are test helpers.
-- `apps/photocraft` (desktop), `apps/photocraft-cli` (headless CLI, MCP), `apps/photocraft-web`, `xtask/`.
+- `apps/photocraft` (desktop), `apps/photocraft-cli` (headless CLI, MCP), `apps/photocraft-aurora` (Aurora OS shell), `apps/photocraft-web`, `xtask/`.
 - Every action is an engine command; ids match `crates/ui-egui/src/menu_catalog.rs`, which makes the menu item live. Panels dispatch command ids.
 
 Checks for the crates you changed:
@@ -94,5 +94,14 @@ Conventions and paths:
 - Contributor credits: `docs/contributors.md`.
 - Dev log: `log/devlog.md` (local, gitignored). `plan/` is an optional local notebook.
 - Screenshots of a PR's change go in the PR description. `docs/images/` holds only images a doc shows.
+- Aurora OS packaging and device checks live in `packaging/aurora/` (package ids `ru.lifeteo.photocraft` and `ru.lifeteo.photocraft-cli`); bump `packaging/aurora/RELEASE` for every Aurora package, `packaging/aurora/version.sh` prints `<workspace version>-<release>`, and `packaging/aurora/build/` is untracked.
 
-Docs: `docs/contributing.md` (repository guide, document list, picking work, adding a command), `docs/development.md`, `docs/architecture.md`.
+Docs: `docs/contributing.md` (repository guide, document list, picking work, adding a command), `docs/development.md`, `docs/architecture.md`, `docs/gaps.md`, `docs/aurora-port.md`, `docs/aurora-winit-port.md`, `packaging/aurora/README.md`.
+
+Documentation upkeep:
+
+- A change MUST update every doc that states the behaviour it changes in the same PR: the topic doc, `docs/gaps.md` (status and estimate), `docs/scorecard.md` and `scorecard/*.toml`, `docs/target-app-parity.md`, `docs/parity-checklist.md`. A behaviour described in one doc and left stale in another is a defect; fix all occurrences, including summarising lines, checklists and "next step" paragraphs.
+- Milestone checkboxes, "missing"/"partial"/"done" statuses, counts, open questions and claims of verification MUST match the code and the checks actually run. Tick or close an item only with the evidence recorded beside it, and never claim a result from one host, architecture or device as verified on another.
+- New or changed commands, flags, environment variables, file formats, target architectures, permissions, build steps and limitations MUST be documented where users and contributors look for them. Keep the target/architecture matrix and packaging text in `docs/aurora-port.md`, `docs/aurora-winit-port.md` and `packaging/aurora/README.md` in sync.
+- Deferred, partial or temporary workaround behaviour MUST be recorded in the relevant doc with its limitation and next step or issue, not only in a code comment or commit message.
+- `docs/gaps.md` history entries and its "Last reviewed / Last updated / Change" line SHOULD be updated in the same PR when a gap closes or narrows.

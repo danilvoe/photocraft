@@ -1,14 +1,14 @@
 # PhotoCraft для ОС Аврора: сборка и RPM-пакеты
 
-Каталог содержит кросс-сборку headless CLI под `armv7hl` (Aurora 5.1.6, 32-битный userspace) и
-RPM-упаковку. Пакет GUI — заготовка под окно M0 (см. «Ограничения»): спека валидна, но бинарника
-GUI на Авроре пока нет.
+Каталог содержит кросс-сборку headless CLI и GUI-пакета под `armv7hl` (Aurora 5.1.6, 32-битный
+userspace) и `aarch64` (64-битные устройства), а также RPM-упаковку.
 
 Целевые платформы:
 
 | Аргумент `build.sh` | Rust target | RPM arch | Назначение |
 |---|---|---|---|
 | `armv7hl` (по умолчанию) | `armv7-unknown-linux-gnueabihf` | `armv7hl` | планшет MVK-T2101, Aurora 5.1.6 |
+| `aarch64` | `aarch64-unknown-linux-gnu` | `aarch64` | 64-битные устройства Aurora (GUI-пакет `0.23.1.2-1` собран, на устройстве не проверялся) |
 | `x86_64` | `x86_64-unknown-linux-gnu` | `x86_64` | эмулятор Aurora SDK |
 
 ## Состав каталога
@@ -18,15 +18,17 @@ packaging/aurora/
   README.md                              этот файл
   build.sh                               cross build -> staging -> rpmbuild -> подпись/валидация
   Dockerfile.armv7hl                     образ cross: Ubuntu 22.04 + GCC 12 armhf
-  rpm/ai.storyteller.photocraft-cli.spec пакет CLI
-  rpm/ai.storyteller.photocraft.spec     пакет GUI (заготовка M0)
-  rpm/ai.storyteller.photocraft.desktop  .desktop приложения
+  Dockerfile.aarch64                     образ cross: Ubuntu 22.04 + GCC 12 arm64
+  rpm/ru.lifeteo.photocraft-cli.spec пакет CLI
+  rpm/ru.lifeteo.photocraft.spec     пакет GUI
+  rpm/ru.lifeteo.photocraft.desktop  .desktop приложения
   rpm/manifest.json                      образец манифеста (только для 5.2+, по умолчанию не ставится)
-  rpm/icons/{86x86,108x108,128x128,172x172}/ai.storyteller.photocraft.png
+  rpm/icons/{86x86,108x108,128x128,172x172}/ru.lifeteo.photocraft.png
 ```
 
 `Cross.toml` в корне репозитория направляет `armv7-unknown-linux-gnueabihf` на
-`packaging/aurora/Dockerfile.armv7hl`. Путь в `dockerfile` cross считает относительно `Cargo.toml`
+`packaging/aurora/Dockerfile.armv7hl`, а `aarch64-unknown-linux-gnu` — на
+`packaging/aurora/Dockerfile.aarch64`. Путь в `dockerfile` cross считает относительно `Cargo.toml`
 (корня workspace).
 
 ## Предпосылки
@@ -39,6 +41,7 @@ packaging/aurora/
 - Platform SDK Авроры — для подписи и валидации, а также если нужен sysroot устройства:
   - `$HOME/AuroraPlatformSDK/sdks/aurora_psdk/usr/bin`
   - `$HOME/AuroraPlatformSDK/targets/AuroraOS-5.2.1.110-base-armv7hl/usr/bin`
+  - `$HOME/AuroraPlatformSDK/targets/AuroraOS-5.2.1.110-base-aarch64/usr/bin`
   Добавьте нужный каталог в `PATH`, либо вызывайте инструменты по полному пути.
 - ImageMagick (`magick`) — только чтобы перегенерировать иконки.
 
@@ -49,15 +52,17 @@ packaging/aurora/
 
 ```sh
 cd packaging/aurora
-./build.sh armv7hl
+./build.sh armv7hl   # 32-битные устройства (MVK-T2101)
+./build.sh aarch64   # 64-битные устройства
 ```
 
 Шаги:
 
-1. версия Авроры — это `<версия workspace>.<номер релиза Авроры>`: база читается из
-   `[workspace.package]` в корневом `Cargo.toml`, номер релиза — из `packaging/aurora/RELEASE`
-   (сейчас `1` → `0.23.1.1`). Номер релиза увеличивается на каждый выпуск пакета для Авроры;
-   `AURORA_RELEASE=N` переопределяет его, `AURORA_VERSION=...` задаёт полную версию явно;
+1. версия пакета Авроры — это `<версия workspace>-<номер релиза Авроры>` (RPM `Version` и
+   `Release`): база читается из `[workspace.package]` в корневом `Cargo.toml`, номер релиза — из
+   `packaging/aurora/RELEASE` (сейчас `4` → `0.23.1-4`). Номер релиза увеличивается на каждый
+   выпуск пакета для Авроры; `AURORA_RELEASE=N` переопределяет его, `AURORA_VERSION=...` задаёт
+   полную версию (`<версия>-<релиз>`) явно;
 2. `cross build -p photocraft-cli --release --target <target> --no-default-features` с
    `PHOTOCRAFT_OVERRIDE_VERSION=<версия Авроры>`, чтобы бинарник показывал ту же версию;
    (опционально `--features gpu,heif`);
@@ -69,23 +74,23 @@ cd packaging/aurora
 6. RPM копируется в `build/`; после успешной сборки промежуточные `build/stage/` и `build/rpmbuild/`
    удаляются, при ошибке остаются для разбора.
 
-Результат для версии 0.23.1 с релизом Авроры 1:
+Результат для версии 0.23.1 с релизом Авроры 3:
 
 ```
-packaging/aurora/build/ai.storyteller.photocraft-cli-0.23.1.1-1.armv7hl.rpm
+packaging/aurora/build/ru.lifeteo.photocraft-cli-0.23.1-4.armv7hl.rpm
 ```
 
-Полную версию для пакета и `PHOTOCRAFT_OVERRIDE_VERSION` для бинарника печатает
-`packaging/aurora/version.sh`; её же нужно передавать в `--define "aurora_version ..."` при
-сборке GUI-пакета и в `PHOTOCRAFT_OVERRIDE_VERSION` при сборке его бинарника, чтобы
-`--version` на устройстве показывал версию Авроры (`PhotoCraft 0.23.1.1 (Aurora)`).
+Полную версию пакета `<версия>-<релиз>` печатает `packaging/aurora/version.sh`; при сборке
+GUI-пакета её нужно разделить на `--define "aurora_version <версия>"` и
+`--define "aurora_release <релиз>"`, а в `PHOTOCRAFT_OVERRIDE_VERSION` передать целиком, чтобы
+`--version` на устройстве показывал версию Авроры (`PhotoCraft 0.23.1-4 (Aurora)`).
 
 Переменные окружения:
 
 | Переменная | Значение | Действие |
 |---|---|---|
-| `AURORA_RELEASE` | `1` | переопределить номер релиза Авроры из `packaging/aurora/RELEASE` |
-| `AURORA_VERSION` | `0.23.1.1` | переопределить полную версию Авроры (для локальных/backport-сборок) |
+| `AURORA_RELEASE` | `4` | переопределить номер релиза Авроры из `packaging/aurora/RELEASE` |
+| `AURORA_VERSION` | `0.23.1-4` | переопределить полную версию Авроры `<версия>-<релиз>` (для локальных/backport-сборок) |
 | `AURORA_GPU=1` | | включить feature `gpu` (по умолчанию default-фичи выключены) |
 | `AURORA_HEIF=1` | | включить `heif` (HEIC/HEIF) |
 | `AURORA_SIGN=1` | | подписать RPM; нужны `AURORA_KEY` и `AURORA_CERT` |
@@ -108,10 +113,11 @@ cd packaging/aurora
 mkdir -p build/stage build/rpmbuild/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
 install -Dm755 ../../target/armv7-unknown-linux-gnueabihf/release/photocraft-cli \
   build/stage/photocraft-cli
-AURORA_STAGE="$PWD/build/stage" rpmbuild -bb rpm/ai.storyteller.photocraft-cli.spec \
+AURORA_STAGE="$PWD/build/stage" rpmbuild -bb rpm/ru.lifeteo.photocraft-cli.spec \
   --define "_topdir $PWD/build/rpmbuild" \
   --define "_sourcedir $PWD/rpm" \
-  --define "aurora_version 0.23.1.1" \
+  --define "aurora_version 0.23.1" \
+  --define "aurora_release 2" \
   --target armv7hl
 ```
 
@@ -138,11 +144,12 @@ AURORA_CERT="$HOME/AuroraProject/regular_cert.pem" \
 Нужен root (или `sudo`): `chroot` монтирует staging внутри target и удаляет временный topdir.
 Без `AURORA_RPM_CHROOT` host-сборка остаётся только для просмотра спеки.
 
-## Dockerfile.armv7hl
+## Dockerfile.armv7hl и Dockerfile.aarch64
 
-Образ намеренно собран на `ubuntu:22.04` с GCC 12 (`gcc-12-arm-linux-gnueabihf`,
-`g++-12-arm-linux-gnueabihf`, `libc6-dev-armhf-cross`, `libstdc++-12-dev-armhf-cross`,
-`pkg-config`). Причины:
+Образы намеренно собраны на `ubuntu:22.04` с GCC 12: `gcc-12-arm-linux-gnueabihf` и
+`g++-12-arm-linux-gnueabihf` (+ `libc6-dev-armhf-cross`, `libstdc++-12-dev-armhf-cross`) для
+armv7hl, `gcc-12-aarch64-linux-gnu` и `g++-12-aarch64-linux-gnu` (+ `libc6-dev-arm64-cross`,
+`libstdc++-12-dev-arm64-cross`) для aarch64, с `pkg-config`. Причины:
 
 - glibc в образе 2.35, на устройстве 2.38 — бинарник, собранный против 2.35, запускается;
 - GCC 12 совпадает с `libstdc++.so.6.0.30` на устройстве. Чистому Rust C++-рантайм не нужен, но
@@ -157,9 +164,9 @@ Aurora 5.1.6 достаточно. Если понадобится sysroot им�
 
 ## Пакеты
 
-### `ai.storyteller.photocraft-cli`
+### `ru.lifeteo.photocraft-cli`
 
-- `main`-бинарник — `/usr/bin/ai.storyteller.photocraft-cli` (имя обязано совпадать с именем
+- `main`-бинарник — `/usr/bin/ru.lifeteo.photocraft-cli` (имя обязано совпадать с именем
   пакета: валидатор считает его главным и отвергает другие исполняемые файлы и симлинки в
   `/usr/bin`); каталог `/usr/bin` пакет не содержит (валидатор запрещает прямое владение им);
 - `.desktop` с `Terminal=true` и `NoDisplay=true` и иконки 86/108/128/172 устанавливаются, потому
@@ -167,25 +174,34 @@ Aurora 5.1.6 достаточно. Если понадобится sysroot им�
 - `AutoReqProv: no`: ELF собран cross'ом вне сборочного окружения Авроры, поэтому автоматические
   зависимости хоста (`rtld(GNU_HASH)` на Fedora, ничего на ALT) не переносимы. На 5.1 нужные
   `libc`/`libgcc` уже есть в системе.
-- запуск на устройстве: `/usr/bin/ai.storyteller.photocraft-cli` (симлинк `photocraft-cli`
+- запуск на устройстве: `/usr/bin/ru.lifeteo.photocraft-cli` (симлинк `photocraft-cli`
   валидатор не пропускает; сокращение — оболочный alias, не файл пакета).
 
-### `ai.storyteller.photocraft`
+### `ru.lifeteo.photocraft`
 
-Ставит `/usr/bin/ai.storyteller.photocraft` (бинарник собирается как `photocraft-aurora`),
+Ставит `/usr/bin/ru.lifeteo.photocraft` (бинарник собирается как `photocraft-aurora`),
 `.desktop` и иконки 86/108/128/172. Пакет собран, подписан, прошёл `rpm-validator -p regular` и
 установлен через APM; `--diagnostics` на устройстве отвечает. Для бустера `silica-qt5`
 GUI-бинарник экспортирует `main` (флаг линкера `--export-dynamic` в `build.rs`).
 
-Окно открывается на устройстве через `wl_shell` и `qt_surface_extension` — порт в ветке
-`aurora/m0-2` локального клона `storytold/winit` (`docs/aurora-winit-port.md` §11). Первый кадр
+Окно открывается на устройстве через `wl_shell` и `qt_surface_extension` — порт в форке
+`danilvoe/winit`, ветка `aurora/m0-2` (`a250f92c`, `docs/aurora-winit-port.md` §11). Первый кадр
 требует патчей `wgpu-hal` 30.0.1 для Android-EGL на Wayland (§11.5) и чтения float-текстур на
 Mali (§11.6); они закреплены в форке `danilvoe/wgpu`, а `apps/photocraft-aurora` включает фичу
 `winit/wayland-maliit`. Окно 1200×2000 с интерфейсом PhotoCraft видно, кадры идут; GPU-канвас и
 GPU-композитор работают на Mali и включены по умолчанию.
 
-`PHOTOCRAFT_OPEN=/path/to/photo.png` открывает один документ при старте: у иконки нет аргументов,
-а системного файлового диалога ещё нет (M3). `PHOTOCRAFT_CPU_CANVAS=1` возвращает CPU-канвас.
+Своя строка заголовка остаётся, но классических кнопок окна (свернуть, развернуть, закрыть) нет:
+окном управляет лончер Aurora, выход — через File › Exit. Кнопки не возвращаются и после того,
+как политика окна перечитывает раскладку кнопок при получении фокуса (`Services::hide_caption_buttons`).
+Интерфейс по умолчанию использует шрифт Extra Large (20/12): при первом запуске новой версии
+старое значение Small один раз заменяется, а явный выбор Small в Preferences › Interface ›
+UI font size сохраняется. `PHOTOCRAFT_OPEN=/path/to/photo.png`
+открывает один документ при старте: у иконки нет аргументов.
+File › Open и Save используют встроенный egui-выбор файлов (без портала и GTK), стартуя в
+`~/Pictures`; настройки сохраняются в data-каталоге приложения. `PHOTOCRAFT_CPU_CANVAS=1` возвращает
+CPU-канвас. Нижний отступ экранной клавиатуры Maliit приходит из winit (`ime_keyboard_inset`) и
+передаётся в `safe_area_insets` перед раскладкой кадра.
 
 `PHOTOCRAFT_LOG=error|warn|info|debug|trace` включает stderr-лог приложения и его зависимостей
 (`apps/photocraft-aurora/src/platform/logging.rs`); без переменной лог выключен. Это единственный
@@ -194,17 +210,17 @@ GPU-композитор работают на Mali и включены по у�
 ## `.desktop` и данные приложения
 
 `.desktop` повторяет требования Авроры: `X-Nemo-Application-Type=silica-qt5`, `Icon` и `Name`
-пакета, `Exec`/`ExecDBus` на `/usr/bin/ai.storyteller.photocraft`, `[X-Application]` с разрешениями и
-`OrganizationName=ai.storyteller`, `ApplicationName=photocraft`,
+пакета, `Exec`/`ExecDBus` на `/usr/bin/ru.lifeteo.photocraft`, `[X-Application]` с разрешениями и
+`OrganizationName=ru.lifeteo`, `ApplicationName=photocraft`,
 `[X-Aurora-Application] Orientation=Landscape`. `MimeType` перечисляет изображения и PSD,
 `Categories=Graphics;2DGraphics;RasterGraphics;Photography;`.
 
-Данные приложения на устройстве: `/srv/shared/ai.storyteller/photocraft/data` и
-`.../cache`. Путь установки `/opt/app/<id>/<version>/` создаёт APM; в спеке и в коде его
-хардкодить нельзя.
+Данные приложения на устройстве: `/srv/shared/ru.lifeteo/photocraft/data` и
+`.../cache`; там же хранятся настройки (`SettingsStore`) и состояние окна. Путь установки
+`/opt/app/<id>/<version>/` создаёт APM; в спеке и в коде его хардкодить нельзя.
 
 `--diagnostics` из SSH-сессии показывает XDG-фолбэк (`~/.local/share/photocraft`): вне песочницы
-`/srv/shared/ai.storyteller` ещё не создан и недоступен на запись. При запуске с иконки Sailjail
+`/srv/shared/ru.lifeteo` ещё не создан и недоступен на запись. При запуске с иконки Sailjail
 создаёт каталоги приложения до старта; если они уже есть и доступны на запись, `dirs` выбирает
 `/srv/shared`. Это же поведение — честный фолбэк, а не тихая потеря настроек.
 
@@ -227,11 +243,11 @@ rpm-validator -p regular build/*.rpm
 
 ```sh
 gdbus call --system --dest ru.omp.APM --object-path /ru/omp/APM \
-  --method ru.omp.APM.Install /home/defaultuser/Downloads/ai.storyteller.photocraft-cli-0.23.1.1-1.armv7hl.rpm "{}"
+  --method ru.omp.APM.Install /home/defaultuser/Downloads/ru.lifeteo.photocraft-cli-0.23.1-4.armv7hl.rpm "{}"
 ```
 
-APM ставит приложение в `/opt/app/ai.storyteller.photocraft-cli/<release>/`, переключает `current`
-и создаёт `/usr/bin/ai.storyteller.photocraft-cli`; в rpmdb такого пакета нет, поэтому проверять
+APM ставит приложение в `/opt/app/ru.lifeteo.photocraft-cli/<release>/`, переключает `current`
+и создаёт `/usr/bin/ru.lifeteo.photocraft-cli`; в rpmdb такого пакета нет, поэтому проверять
 установку нужно через APM, а не `rpm -q`. Файлы в `/home` и `/tmp` на устройстве смонтированы
 `noexec`, а запуск вне `/opt/app`/`/usr/bin` запрещён IMA/Sailjail — запускать бинарник можно только
 после установки пакета.
@@ -241,7 +257,7 @@ APM ставит приложение в `/opt/app/ai.storyteller.photocraft-cli
 | Что | Aurora 5.1.6 | Aurora 5.2+ |
 |---|---|---|
 | CLI-пакет | да | да |
-| GUI-пакет | заготовка M0 | заготовка M0 |
+| GUI-пакет | да | да |
 | `manifest.json` в корне пакета | нельзя (валидатор отвергает) | можно, с `minOSVersion` |
 | Рендер GUI | GLES через hybris, Vulkan нет | GLES и Vulkan (если ICD есть) |
 | `.desktop`, иконки, APM | да | да |
@@ -267,7 +283,7 @@ APM ставит приложение в `/opt/app/ai.storyteller.photocraft-cli
 ```sh
 for size in 86 108 128 172; do
   magick assets/app-icon/photocraft-1024.png -filter Lanczos -resize ${size}x${size} -strip \
-    packaging/aurora/rpm/icons/${size}x${size}/ai.storyteller.photocraft.png
+    packaging/aurora/rpm/icons/${size}x${size}/ru.lifeteo.photocraft.png
 done
 ```
 
@@ -284,10 +300,10 @@ done
 |---|---|
 | `cross build -p photocraft-cli --target armv7-unknown-linux-gnueabihf` | OK, 4–6 мин; ELF 32-bit ARM, `GLIBC_*` ≤ 2.18, NEEDED только glibc/libgcc |
 | запуск под `qemu-arm` с sysroot Aurora 5.2.1 | `--version`, convert, `serve`, `mcp` — OK |
-| RPM внутри Aurora x86_64 target (`AURORA_RPM_CHROOT`) | OK: `ai.storyteller.photocraft-cli-0.23.1.1-1.armv7hl.rpm`, 24 МиБ |
+| RPM внутри Aurora x86_64 target (`AURORA_RPM_CHROOT`) | OK: `ru.lifeteo.photocraft-cli-0.23.1.1-1.armv7hl.rpm`, 24 МиБ |
 | `rpmsign-external sign` (ГОСТ, `OPENSSL_ENGINES`) | OK |
 | `rpm-validator -p regular` | 0 ошибок; 2 предупреждения: `-` в `ApplicationName` и пустой `rpath` |
-| установка через APM на устройстве | OK, `/opt/app/ai.storyteller.photocraft-cli/0.23.1.1-1`, `/usr/bin/ai...` |
+| установка через APM на устройстве | OK, `/opt/app/ru.lifeteo.photocraft-cli/0.23.1.1-1`, `/usr/bin/ru.lifeteo.photocraft-cli` |
 | convert PNG → JPEG/TIFF/PSD/PNG/WebP на устройстве | OK, 0,15–0,35 с, RSS 92–168 МБ |
 | `serve` (headless control): open → inspect → save | OK, документ 800×600, 16 бит |
 | `mcp --headless`: `initialize`, `tools/list` | OK |
@@ -295,30 +311,57 @@ done
 | 16-битный документ с `--gpu` | честный отказ: «нужен CPU-композитор», fallback на CPU с причиной |
 | 24 Мп, 3 слоя, Gaussian Blur | 4,6 с, пик RSS **1,95 ГБ** (32-битный процесс; OOM нет) |
 | 24 Мп, 3 слоя: PNG + PSD | 14,4 с, пик RSS 1,96 ГБ, PSD 270 МБ |
-| GUI RPM (`ai.storyteller.photocraft`) | собран из `photocraft-aurora` (257 МБ), подписан, валидатор: 0 ошибок, установлен через APM |
+| GUI RPM (`ru.lifeteo.photocraft`) | собран из `photocraft-aurora` (257 МБ), подписан, валидатор: 0 ошибок, установлен через APM |
+| GUI RPM `0.23.1.2-1` armv7hl (2026-12-29) | `photocraft-aurora` 264,5 МБ, подписан regular, `rpm-validator -p regular` — 0 ошибок (1 warning `[rpath]`), установлен через APM как `/opt/app/ru.lifeteo.photocraft/0.23.1.2-1` и оставлен установленным |
+| GUI RPM `0.23.1.2-1` aarch64 (2026-12-29) | `photocraft-aurora` 251 МБ (ELF64 ARM aarch64, `main` экспортирован), подписан regular, `rpm-validator -p regular` — 0 ошибок (1 warning `[rpath]`); на aarch64-устройстве не проверялся |
+| GUI RPM `0.23.1-4` armv7hl (2026-12-29) | `photocraft-aurora` 253 МБ, подписан regular, `rpm-validator -p regular` — 0 ошибок (1 warning `[rpath]`), SHA-256 `1061e095de6a93d575179ec120618d15f0218ba80291284d705bfaa906a249eb`; в бинарнике есть `extraExtraLarge` и маркер миграции шрифта `aurora-ui-font-default-v1`; на устройстве не проверялся (SSH недоступен) |
+| `photocraft --version` / `--diagnostics` на устройстве (2026-12-29) | `PhotoCraft 0.23.1.2 (Aurora)`, `arch: arm (32 bit)`, `Aurora OS: yes`, `library check: ok`, data folder `/srv/shared/ru.lifeteo/photocraft/data` |
+| Maliit + `ime_keyboard_inset` на устройстве (2026-12-29) | приложение открывает документ; фокус в поле поиска (кнопка Search) → `Maliit keyboard inset: 520 pt`, потеря фокуса → `0 pt`; пакет оставлен установленным |
 | `photocraft --diagnostics` на устройстве | OK: `os: linux (Aurora)`, `arch: arm (32 bit)`, `library check: ok` |
-| окно GUI | не запускалось: winit без `wl_shell`; см. `docs/aurora-winit-port.md` |
+| окно GUI | открывается через `wl_shell` + `qt_surface_extension`; кадры идут, GPU-канвас и GPU-композитор работают на Mali, Maliit показывает клавиатуру и доставляет текст (`docs/aurora-winit-port.md` §11.5–11.6) |
+| `aarch64` | не проверялось: `build.sh aarch64`, `Cross.toml` и `Dockerfile.aarch64` готовы, сборка и запуск на aarch64-устройстве ещё предстоят |
 
 Ограничения измерений: `--gpu` проверялся через `doc.render` для полного 8-битного документа;
-`maxSide` в автоматизации ограничен 2048 px и рисует CPU. Окно GUI ещё не проверялось — для него
-нужен порт `wl_shell`/Maliit в `storytold/winit` (`docs/aurora-winit-port.md`).
+`maxSide` в автоматизации ограничен 2048 px и рисует CPU. Все проверки выше выполнены на `armv7hl`;
+для `aarch64` нужен отдельный прогон на устройстве.
 
 ## Ограничения
 
 - Окно GUI открывается (`wl_shell` + `qt_surface_extension`, `docs/aurora-winit-port.md` §11) с
   патчами `wgpu-hal` для Android-EGL на Wayland (§11.5) и чтения float-текстур на Mali (§11.6).
   Исправления зафиксированы в форках: `danilvoe/wgpu` (`aurora/egl-wayland`, `8d54ee1`) и
-  `danilvoe/winit` (`aurora/m0-2`, `424eab06`), поэтому сборка повторяется с чистого дерева.
+  `danilvoe/winit` (`aurora/m0-2`, `a250f92c`), поэтому сборка повторяется с чистого дерева.
   По умолчанию канвас рисует на GPU; `PHOTOCRAFT_CPU_CANVAS=1` возвращает CPU-канвас для
-  сравнения. Maliit проверен на устройстве: клавиатура появляется по тапу, набранный текст доходит
-  до приложения.
+  сравнения.
+- Maliit: базовая версия проверена на устройстве (клавиатура появляется по тапу, набранный текст
+  доходит до приложения). Расширенный мост winit (2026-12-28) передаёт в Maliit `cursorRectangle`
+  и цель поля, обрабатывает `updatePreedit`/Qt `keyEvent`/скрытие жестом, переподключается и
+  отдаёт `ime_keyboard_inset`; `apps/photocraft-aurora` подставляет её в `safe_area_insets` (низ),
+  чтобы поля и панели оставались над клавиатурой. На хосте это покрыто тестами winit (231) и
+  `ui-egui` (`window_frame_tests`). На планшете MVK-T2101 (Aurora 5.1.6.110, 2026-12-29, пакет
+  `0.23.1.2-1`): фокус в поле поиска показывает Maliit и даёт `ime_keyboard_inset = 520 pt`,
+  потеря фокуса возвращает `0 pt` (лог `Maliit keyboard inset`). Передача курсора/цели,
+  `updatePreedit`/`keyEvent`, скрытие жестом `imInitiatedHide`, внешняя клавиатура и визуальная
+  перестройка/анимация Layout на устройстве отдельно не проверялись.
+- При первом запуске через RuntimeManager после установки SailJail показывает системный запрос
+  разрешений (`lipstick-windowprompt`, экран «PhotoCraft needs following access permission(s)»);
+  без нажатия «Accept» приложение не стартует. На устройстве 2026-12-29 разрешения приняты и
+  пакет `ru.lifeteo.photocraft` `0.23.1.2-1` оставлен установленным.
+- На 2026-12-29 `Dockerfile.armv7hl` в текущем виде не собирается: базовый
+  `ghcr.io/cross-rs/armv7-unknown-linux-gnueabihf:0.2.5` — Ubuntu 16.04, а не 22.04. Пакеты
+  `0.23.1.2-1` собраны через локальные образы на Ubuntu 22.04 + GCC 12 (`photocraft-armv7-lld`
+  для armv7hl и `cross-custom-aurora:aarch64...` для aarch64) с `CROSS_CONFIG`; `build.rs`
+  экспортирует `main` для arm и aarch64. Образы из `Dockerfile.armv7hl`/`Dockerfile.aarch64`
+  нужно привести в соответствие с README и проверить сборку; кросс-сборка под `aarch64`
+  выполнена с LLD, на устройстве пакет не проверялся.
 - После установки нового RPM закройте уже запущенный PhotoCraft и откройте заново: APM заменяет
   файлы, но старый процесс продолжает работать со старым бинарником, и правки не видны до
   перезапуска.
 - Автоматические `Requires` отключены у CLI (см. выше); если пакет собирается в среде Aurora SDK и
   нужны автозависимости, уберите `AutoReqProv: no` и соберите спеку там.
-- Кастомный `Dockerfile.armv7hl` теперь наследует официальный cross-образ (у него есть host `cc`) и
-  добавляет GCC 12; проверенная сборка M1 шла на штатном образе `ghcr.io/cross-rs/armv7-...:0.2.5`,
-  потому что пересборка кастомного образа упиралась в медленное зеркало Ubuntu.
+- Кастомный `Dockerfile.armv7hl` (и `Dockerfile.aarch64` для aarch64) наследует официальный
+  cross-образ (у него есть host `cc`) и добавляет GCC 12; проверенная сборка M1 шла на штатном образе
+  `ghcr.io/cross-rs/armv7-...:0.2.5`, потому что пересборка кастомного образа упиралась в медленное
+  зеркало Ubuntu. `Dockerfile.aarch64` ещё не собирался.
 - Печать, системные диалоги, drag & drop, автообновление и прочие десктопные сервисы на Авроре не
   поддерживаются (подробнее — `docs/aurora-port.md`).

@@ -1,9 +1,9 @@
 # PhotoCraft GUI for Aurora OS.
 #
-# Placeholder for the M0 window: packaging/aurora/build.sh currently builds
-# only the headless CLI package, and the GUI binary needs the Aurora window
-# backend (wl_shell) before this spec can produce anything. The file is kept
-# syntactically valid so the package layout is reviewable now.
+# The GUI binary (photocraft-aurora) is built separately and staged in
+# AURORA_STAGE; packaging/aurora/build.sh builds the headless CLI package.
+# The window opens through the Aurora wl_shell backend (docs/aurora-port.md,
+# docs/aurora-winit-port.md).
 #
 # As in the CLI spec, the binary is prebuilt and staged in AURORA_STAGE; only
 # the executable is listed under /usr/bin because owning /usr/bin itself is
@@ -15,10 +15,11 @@
 
 %global debug_package %{nil}
 
-# Set from packaging/aurora/version.sh: the workspace version plus the Aurora
-# release number (packaging/aurora/RELEASE), e.g. 0.23.1.1. The 0.0.0 fallback
-# keeps `rpmspec -P` happy.
+# Set from packaging/aurora/version.sh: the workspace version (0.23.1) and the
+# Aurora release number (packaging/aurora/RELEASE, 2), which is the RPM Release.
+# The fallbacks keep `rpmspec -P` happy.
 %global aurora_version %{?aurora_version}%{!?aurora_version:0.0.0}
+%global aurora_release %{?aurora_release}%{!?aurora_release:1}
 
 # build.sh exports AURORA_STAGE; a plain rpmbuild falls back to _sourcedir.
 %global aurora_stage %{getenv:AURORA_STAGE}
@@ -26,11 +27,11 @@
 %global aurora_stage %{_sourcedir}
 %endif
 
-Name:           ai.storyteller.photocraft
+Name:           ru.lifeteo.photocraft
 Version:        %{aurora_version}
 # No %%{?dist}: the build host is not the target OS, so its tag must not leak
 # into an Aurora package name.
-Release:        1
+Release:        %{aurora_release}
 Summary:        PhotoCraft image editor for Aurora OS
 License:        MIT OR Apache-2.0
 URL:            https://github.com/storytold/photocraft
@@ -46,7 +47,7 @@ It opens photos and layered documents, runs the engine commands and edits
 images with the same code as the desktop application.
 
 %prep
-# Nothing to unpack: the GUI binary will be staged by the M0 build.
+# Nothing to unpack: the GUI binary is staged in AURORA_STAGE.
 
 %build
 # Nothing to compile here: the binary is built outside the package.
@@ -54,7 +55,7 @@ images with the same code as the desktop application.
 %install
 rm -rf %{buildroot}
 install -Dm755 "%{aurora_stage}/photocraft-aurora" "%{buildroot}%{_bindir}/%{name}"
-install -Dm644 "%{_sourcedir}/ai.storyteller.photocraft.desktop" \
+install -Dm644 "%{_sourcedir}/ru.lifeteo.photocraft.desktop" \
     "%{buildroot}%{_datadir}/applications/%{name}.desktop"
 for size in 86x86 108x108 128x128 172x172; do
     install -Dm644 "%{_sourcedir}/icons/${size}/%{name}.png" \

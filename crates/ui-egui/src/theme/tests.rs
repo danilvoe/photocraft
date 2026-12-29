@@ -23,7 +23,16 @@ fn ui_font_sizes_scale_shaping_and_row_height_without_accumulating() {
     apply(&ctx, &AppTheme::pro());
     let original = text_sizes(&ctx);
     let definitions = ctx.fonts(|f| f.definitions().clone());
-    for size in [UiFontSize::Tiny, UiFontSize::Small, UiFontSize::Medium, UiFontSize::Large, UiFontSize::Tiny, UiFontSize::Small] {
+    for size in [
+        UiFontSize::Tiny,
+        UiFontSize::Small,
+        UiFontSize::Medium,
+        UiFontSize::Large,
+        UiFontSize::ExtraLarge,
+        UiFontSize::ExtraExtraLarge,
+        UiFontSize::Tiny,
+        UiFontSize::Small,
+    ] {
         set_ui_font_size(&ctx, size);
         let measured = text_sizes(&ctx);
         for (before, after) in original.iter().zip(&measured) {

@@ -99,6 +99,17 @@ fn the_top_bar_has_no_appearance_search_or_workspace_controls() {
     assert!(h.query_by_label("Choose a workspace").is_none(), "no workspace switcher");
 }
 
+/// Aurora's launcher owns the window, so the title bar omits the minimize, maximize and close
+/// captions while keeping its menus.
+#[test]
+fn caption_buttons_can_be_hidden_for_a_launcher_owned_window() {
+    let h = integrated_app(WINDOW, 1.0, |app| app.services.hide_caption_buttons = true);
+    assert!(h.query_by_label("File").is_some(), "the menus are drawn");
+    assert!(h.query_by_label("Close").is_none(), "the Close caption is hidden");
+    assert!(h.query_by_label("Minimize").is_none(), "the Minimize caption is hidden");
+    assert!(h.query_by_label("Maximize").is_none(), "the Maximize caption is hidden");
+}
+
 /// Where `text` was painted in the last frame, and whether it was cut.
 fn painted(h: &Harness<'static, Box<PhotocraftApp>>, text: &str) -> Option<(egui::Rect, bool)> {
     fn find(shape: &egui::Shape, text: &str) -> Option<(egui::Rect, bool)> {

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Cross-build the PhotoCraft CLI for Aurora OS and pack it into an RPM.
 #
-# Usage: ./build.sh [armv7hl|x86_64]
+# Usage: ./build.sh [armv7hl|aarch64|x86_64]
 #
 # Environment:
 #   AURORA_RELEASE=...  override the Aurora release number from packaging/aurora/RELEASE
-#   AURORA_VERSION=...  override the complete version read from Cargo.toml + RELEASE
+#   AURORA_VERSION=...  override the complete version (<version>-<release>) from Cargo.toml + RELEASE
 #   AURORA_GPU=1        keep the optional `gpu` feature (default features are off)
 #   AURORA_HEIF=1       enable HEIF/HEIC support (`heif` feature)
 #   AURORA_SIGN=1       sign the RPM; also needs AURORA_KEY and AURORA_CERT
@@ -30,14 +30,15 @@ die() {
 
 usage() {
     cat <<'EOF'
-Usage: ./build.sh [armv7hl|x86_64]
+Usage: ./build.sh [armv7hl|aarch64|x86_64]
 
   armv7hl  Aurora 5.1 devices (default); target armv7-unknown-linux-gnueabihf
+  aarch64  Aurora 64-bit devices;       target aarch64-unknown-linux-gnu
   x86_64   Aurora SDK/emulator;        target x86_64-unknown-linux-gnu
 
 Environment:
   AURORA_RELEASE   override the Aurora release number from packaging/aurora/RELEASE
-  AURORA_VERSION   override the complete version (workspace version + release)
+  AURORA_VERSION   override the complete version (<version>-<release>)
   AURORA_GPU=1     build with the `gpu` feature
   AURORA_HEIF=1    build with the `heif` feature
   AURORA_SIGN=1    sign the RPM (requires AURORA_KEY and AURORA_CERT)
@@ -48,7 +49,7 @@ Environment:
                      needed for a package the Aurora signer/validator accept)
   AURORA_PSDK      Platform SDK root (default $HOME/AuroraPlatformSDK/sdks/aurora_psdk)
 
-Output: packaging/aurora/build/<package>-<version>-1.<arch>.rpm
+Output: packaging/aurora/build/<package>-<version>-<release>.<arch>.rpm
 EOF
 }
 
@@ -60,6 +61,10 @@ case "$arch" in
         rust_target="armv7-unknown-linux-gnueabihf"
         rpm_arch="armv7hl"
         ;;
+    aarch64)
+        rust_target="aarch64-unknown-linux-gnu"
+        rpm_arch="aarch64"
+        ;;
     x86_64)
         rust_target="x86_64-unknown-linux-gnu"
         rpm_arch="x86_64"
@@ -70,15 +75,17 @@ case "$arch" in
         ;;
     *)
         usage >&2
-        die "unknown target '$arch' (expected armv7hl or x86_64)"
+        die "unknown target '$arch' (expected armv7hl, aarch64 or x86_64)"
         ;;
 esac
 
 command -v cross >/dev/null 2>&1 || die "cross is not on PATH (cargo install cross)"
 command -v rpmbuild >/dev/null 2>&1 || die "rpmbuild is not on PATH"
 
-version="$("$script_dir/version.sh")"
-printf '==> PhotoCraft Aurora %s\n' "$version"
+full_version="$("$script_dir/version.sh")"
+version="${full_version%-*}"
+release="${full_version##*-}"
+printf '==> PhotoCraft Aurora %s\n' "$full_version"
 
 features=()
 if [[ "${AURORA_GPU:-0}" == "1" ]]; then
@@ -95,7 +102,7 @@ if [[ ${#features[@]} -gt 0 ]]; then
 fi
 
 printf '==> cross %s\n' "${cross_args[*]}"
-(cd -- "$repo_root" && PHOTOCRAFT_OVERRIDE_VERSION="$version" cross "${cross_args[@]}")
+(cd -- "$repo_root" && PHOTOCRAFT_OVERRIDE_VERSION="$full_version" cross "${cross_args[@]}")
 
 binary="$repo_root/target/$rust_target/release/photocraft-cli"
 [[ -f "$binary" ]] || die "cross finished but $binary is missing"
@@ -125,14 +132,14 @@ mkdir -p -- "$stage" \
 install -Dm755 -- "$binary" "$stage/photocraft-cli"
 # The validator's main-binary and desktop checks apply to the CLI package too,
 # so stage the desktop entry and rename the icons to the package name.
-install -Dm644 -- "$script_dir/rpm/ai.storyteller.photocraft-cli.desktop" \
-    "$stage/ai.storyteller.photocraft-cli.desktop"
+install -Dm644 -- "$script_dir/rpm/ru.lifeteo.photocraft-cli.desktop" \
+    "$stage/ru.lifeteo.photocraft-cli.desktop"
 for size in 86x86 108x108 128x128 172x172; do
-    install -Dm644 -- "$script_dir/rpm/icons/$size/ai.storyteller.photocraft.png" \
-        "$stage/icons/$size/ai.storyteller.photocraft-cli.png"
+    install -Dm644 -- "$script_dir/rpm/icons/$size/ru.lifeteo.photocraft.png" \
+        "$stage/icons/$size/ru.lifeteo.photocraft-cli.png"
 done
 
-spec="$script_dir/rpm/ai.storyteller.photocraft-cli.spec"
+spec="$script_dir/rpm/ru.lifeteo.photocraft-cli.spec"
 
 # The packages rpmsign-external and rpm-validator accept are the ones built by
 # Aurora's own rpm 4.16. The Aurora x86_64 target in the Platform SDK is a full
@@ -156,6 +163,7 @@ if [[ -n "$chroot_root" ]]; then
         --target "$rpm_arch" \
         --define 'vendor %{nil}' \
         --define "aurora_version $version" \
+        --define "aurora_release $release" \
         --define "_topdir $chroot_top" \
         -bb "$chroot_top/SPECS/$(basename -- "$spec")"
     rpm_dir="$chroot_root$chroot_top/RPMS/$rpm_arch"
@@ -164,9 +172,10 @@ else
         --define "_topdir $rpm_topdir"
         --define "_sourcedir $script_dir/rpm"
         --define "aurora_version $version"
+        --define "aurora_release $release"
         --target "$rpm_arch"
     )
-    # ALT Linux rpm has no armv7hl platform macros: its generated build script
+    # ALT Linux rpm has no armv7hl/aarch64 platform macros: its generated build script
     # aborts on the unknown target and its debuginfo helper cannot find the build
     # root for a foreign arch. The package is prebuilt and has AutoReqProv: no,
     # so these host-only post steps can be skipped there.
@@ -182,7 +191,7 @@ else
 fi
 
 shopt -s nullglob
-rpms=("$rpm_dir/ai.storyteller.photocraft-cli-$version-1"*.rpm)
+rpms=("$rpm_dir/ru.lifeteo.photocraft-cli-$version-$release"*.rpm)
 shopt -u nullglob
 [[ ${#rpms[@]} -eq 1 ]] || die "expected exactly one RPM in $rpm_dir, found ${#rpms[@]}"
 

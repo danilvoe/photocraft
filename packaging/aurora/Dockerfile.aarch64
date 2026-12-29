@@ -1,0 +1,38 @@
+# Cross-build image for Aurora OS aarch64 (64-bit devices).
+#
+# Ubuntu 22.04 gives glibc 2.35, older than the 2.38 on Aurora 5.1 devices, so
+# the produced ELF runs there. GCC 12 matches the device's libstdc++ 6.0.30;
+# pure Rust does not need the C++ runtime, but C/C++ dependencies compiled by
+# the build scripts do (for example a codec library found through pkg-config).
+#
+# `cross` mounts the host rustup toolchain and installs the aarch64 std
+# component itself; this image only supplies the C/C++ toolchain and pkg-config.
+# Start from the official cross image: it already provides a host `cc` for build
+# scripts, pkg-config and binutils. Only the versioned GCC 12 cross compiler is
+# added, to match the device's libstdc++ 6.0.30.
+ARG CROSS_BASE_IMAGE=ghcr.io/cross-rs/aarch64-unknown-linux-gnu:0.2.5
+FROM ${CROSS_BASE_IMAGE}
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# The gcc-12 cross packages live in universe on 22.04. The official image
+# already enables it; only add it when a mirror list lacks universe.
+RUN if ! grep -q '^deb .* universe' /etc/apt/sources.list; then \
+        sed -i '/^deb /s/ main/ main universe/' /etc/apt/sources.list; \
+    fi \
+    && apt-get -o Acquire::http::Timeout=60 -o Acquire::Retries=3 update \
+    && apt-get -o Acquire::http::Timeout=60 -o Acquire::Retries=3 install -y --no-install-recommends \
+        g++-12-aarch64-linux-gnu \
+        gcc-12-aarch64-linux-gnu \
+        libc6-dev-arm64-cross \
+        libstdc++-12-dev-arm64-cross \
+    && rm -rf /var/lib/apt/lists/*
+
+# cross does not know about versioned Debian cross compilers, so name the GCC 12
+# binaries explicitly instead of relying on the unversioned symlinks.
+ENV CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc-12 \
+    CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc-12 \
+    CXX_aarch64_unknown_linux_gnu=aarch64-linux-gnu-g++-12 \
+    AR_aarch64_unknown_linux_gnu=aarch64-linux-gnu-ar \
+    PKG_CONFIG_ALLOW_CROSS=1 \
+    PKG_CONFIG_PATH=/usr/lib/aarch64-linux-gnu/pkgconfig

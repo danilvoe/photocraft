@@ -14,10 +14,12 @@
 
 %global debug_package %{nil}
 
-# Set by build.sh from packaging/aurora/version.sh: the workspace version plus
-# the Aurora release number (packaging/aurora/RELEASE), e.g. 0.23.1.1. The
-# 0.0.0 fallback only keeps the file parseable for `rpmspec -P` on its own.
+# Set by build.sh from packaging/aurora/version.sh: the workspace version
+# (0.23.1) and the Aurora release number (packaging/aurora/RELEASE, 2), which
+# is the RPM Release. The fallbacks only keep the file parseable for `rpmspec -P`
+# on its own.
 %global aurora_version %{?aurora_version}%{!?aurora_version:0.0.0}
+%global aurora_release %{?aurora_release}%{!?aurora_release:1}
 
 # build.sh exports AURORA_STAGE; a plain rpmbuild falls back to _sourcedir.
 %global aurora_stage %{getenv:AURORA_STAGE}
@@ -25,11 +27,11 @@
 %global aurora_stage %{_sourcedir}
 %endif
 
-Name:           ai.storyteller.photocraft-cli
+Name:           ru.lifeteo.photocraft-cli
 Version:        %{aurora_version}
 # No %%{?dist}: the build host is not the target OS, so its tag must not leak
 # into an Aurora package name.
-Release:        1
+Release:        %{aurora_release}
 Summary:        Headless PhotoCraft for Aurora OS
 License:        MIT OR Apache-2.0
 URL:            https://github.com/storytold/photocraft

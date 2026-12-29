@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 
 use super::is_aurora;
 
-/// The reverse-DNS vendor id, the same one the app id carries (`ai.storyteller.photocraft`).
-pub const ORG: &str = "ai.storyteller";
+/// The reverse-DNS vendor id the Aurora package id carries (`ru.lifeteo.photocraft`).
+pub const ORG: &str = "ru.lifeteo";
 
 /// The app's folder name under [`ORG`].
 pub const APP: &str = "photocraft";
@@ -62,7 +62,7 @@ fn ensure(dir: PathBuf) -> PathBuf {
     dir
 }
 
-/// `/srv/shared/ai.storyteller/photocraft`, built from the constants so it can't drift from the app
+/// `/srv/shared/ru.lifeteo/photocraft`, built from the constants so it can't drift from the app
 /// id.
 fn shared_root() -> PathBuf {
     Path::new("/srv/shared").join(ORG).join(APP)
@@ -96,8 +96,8 @@ mod tests {
     #[test]
     fn aurora_uses_the_shared_tree() {
         let dirs = resolve(env(&[("HOME", "/home/me")]), true, |_| true);
-        assert_eq!(dirs.data, path("/srv/shared/ai.storyteller/photocraft/data"));
-        assert_eq!(dirs.cache, path("/srv/shared/ai.storyteller/photocraft/cache"));
+        assert_eq!(dirs.data, path("/srv/shared/ru.lifeteo/photocraft/data"));
+        assert_eq!(dirs.cache, path("/srv/shared/ru.lifeteo/photocraft/cache"));
     }
 
     #[test]

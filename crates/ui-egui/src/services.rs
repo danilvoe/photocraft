@@ -493,6 +493,11 @@ pub type CapsLockFn = Box<dyn FnMut() -> bool>;
 /// Called once per frame; `None` when the window is decorated or the platform needs no fixing.
 pub type WindowFrameFn = Box<dyn FnMut()>;
 
+/// The on-screen keyboard's inset from the bottom of the window, in logical points. Read before
+/// each frame and applied as the bottom safe-area inset so panels and text fields stay above the
+/// keyboard (Aurora's Maliit overlays the window instead of resizing it).
+pub type KeyboardInsetFn = Box<dyn Fn() -> f32 + Send + Sync>;
+
 /// Whether the physical primary mouse button is down now, read from the OS. A move of a floating document window by
 /// its title bar runs in the OS (its hit test answers the caption), so the app never sees the press or the release;
 /// the button going up ends the move (#16415).
@@ -650,6 +655,14 @@ pub struct Services {
     /// (Windows custom title bar, #2246). Called once per frame; `None` when the window is
     /// decorated or the platform needs no fixing.
     pub window_frame: Option<WindowFrameFn>,
+    /// The on-screen keyboard's inset from the bottom of the window in logical points, read once
+    /// per frame; `None` on platforms without an overlaying on-screen keyboard. The value is
+    /// published as the frame's bottom safe-area inset.
+    pub keyboard_inset: Option<KeyboardInsetFn>,
+    /// The launcher owns the Aurora window, so the app's title bar omits its caption buttons
+    /// (minimize, maximize and close). The frame policy can restore the desktop's layout when the
+    /// window regains focus; this flag keeps the buttons out of the drawn bar regardless.
+    pub hide_caption_buttons: bool,
     /// Physical right mouse button or pen barrel button currently down.
     pub right_button_down: Option<RightButtonDownFn>,
     /// Physical primary mouse button currently down (Windows): ends an OS move of a floating document window.

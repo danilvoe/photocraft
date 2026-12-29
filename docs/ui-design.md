@@ -190,10 +190,14 @@ native Wayland lacks (#386). Sharp text or drag and drop: on such a desktop it i
 until winit supports Wayland drops.
 
 Interface → UI Font Size changes interface text independently of UI Scale and canvas zoom.
-Tiny, Small (the default), Medium and Large use 10/12, 1, 14/12 and 16/12 of the theme's original
+Tiny, Small (the default), Medium, Large, Extra Large and Extra Extra Large use 10/12, 1,
+14/12, 16/12, 20/12 and 24/12 of the theme's original
 font sizes, preserving the relative sizes of headings, captions and numeric fields. Apply or OK
 updates text immediately; the choice persists across launches and theme changes. CJK fallback
-fonts use the same size, including fonts loaded after the preference changes.
+fonts use the same size, including fonts loaded after the preference changes. The Aurora tablet
+build starts at Extra Large (20/12) instead of Small, and keeps a later explicit choice of Small.
+Aurora's launcher owns its window, so the Aurora build's title bar omits the minimize, maximize
+and close caption buttons, including after the frame policy refreshes the desktop layout on focus.
 
 ## Localisation
 

@@ -1,12 +1,16 @@
-# Aurora OS armv7hl target for PhotoCraft.
+# Aurora OS ARM targets for PhotoCraft: armv7hl (32-bit devices) and aarch64
+# (64-bit devices).
 #
 # cross resolves `dockerfile` relative to this Cross.toml, i.e. the workspace
-# root. The image is built from packaging/aurora/Dockerfile.armv7hl on first
-# use; see packaging/aurora/README.md.
+# root. The images are built from packaging/aurora/Dockerfile.armv7hl and
+# Dockerfile.aarch64 on first use; see packaging/aurora/README.md.
 [target.armv7-unknown-linux-gnueabihf]
 dockerfile = "packaging/aurora/Dockerfile.armv7hl"
 
-# packaging/aurora/build.sh bakes the Aurora version (workspace version +
-# packaging/aurora/RELEASE) into the binaries via this variable.
+[target.aarch64-unknown-linux-gnu]
+dockerfile = "packaging/aurora/Dockerfile.aarch64"
+
+# packaging/aurora/build.sh bakes the Aurora version (<workspace version>-<release>
+# from packaging/aurora/RELEASE) into the binaries via this variable.
 [build.env]
 passthrough = ["PHOTOCRAFT_OVERRIDE_VERSION"]
