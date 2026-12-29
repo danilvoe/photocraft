@@ -350,13 +350,16 @@ fn scale_type_roles(sizes: &mut AppSizes, density: Size, factor: f32) {
         role(name, style, &read, &mut overrides);
     }
     // Field widths follow the text size, as the framework's own text-size steps do; sliders'
-    // tracks hold no text and keep their length.
+    // tracks hold no text and keep their length. Dialog button minimum widths grow with their
+    // labels so Close/OK/Cancel are not cut to "Clo..." at large text sizes.
     for (key, value) in [
         ("size.length.field.sm", base.size.length.field.sm),
         ("size.length.field.md", base.size.length.field.md),
         ("size.length.short", base.size.length.short),
         ("size.length.number.sm", base.size.length.number.sm),
         ("size.length.number.md", base.size.length.number.md),
+        ("size.dialog.button", base.size.dialog.button),
+        ("size.dialog.side_button", base.size.dialog.side_button),
     ] {
         overrides.push((key.to_owned(), read(key).unwrap_or(value) * factor));
     }
@@ -365,7 +368,7 @@ fn scale_type_roles(sizes: &mut AppSizes, density: Size, factor: f32) {
             Size::Compact => &mut sizes.compact,
             Size::Comfortable => &mut sizes.comfortable,
         };
-        let rounded = if key.starts_with("size.length.") { value.round() } else { value };
+        let rounded = if key.starts_with("size.") { value.round() } else { value };
         map.insert(key, SizeValue::Number(rounded));
     }
 }
@@ -1126,6 +1129,14 @@ mod tests {
                 let field = base.size.length.field.md;
                 let got = number(&scaled, density, "size.length.field.md");
                 assert!((got - (field * factor).round()).abs() < 0.01, "{size:?}/{density:?}: field width follows the type size");
+                for (key, base_width) in [
+                    ("size.dialog.button", base.size.dialog.button),
+                    ("size.dialog.side_button", base.size.dialog.side_button),
+                ] {
+                    let got = number(&scaled, density, key);
+                    assert!(got >= base_width, "{size:?}/{density:?}/{key}: button width grew");
+                    assert!((got - (base_width * factor).round()).abs() < 0.01, "{size:?}/{density:?}/{key}: button width follows the type size");
+                }
             }
         }
     }
