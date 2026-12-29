@@ -92,7 +92,7 @@ fn tip_row(ui: &mut egui::Ui, brush: &BrushSettings) -> egui::Response {
         pos2(r.center().x, r.bottom() - 5.0),
         egui::Align2::CENTER_BOTTOM,
         format!("{}", brush.size.round() as i64),
-        egui::FontId::proportional(11.0),
+        egui::FontId::proportional(crate::theme::scaled_font_size(ui.ctx(), 11.0)),
         t.text_dim,
     );
     response

@@ -17,7 +17,7 @@ use craft::host::target::{Backend, ShellInfo};
 use craft::host::{AppInfo, Files, Host, SectionStore};
 use craft::i18n::Direction;
 use craft::keymap::Overrides;
-use craft::theme::{AppDefaults, AppSizes, ComponentSet, ModeChoice, Size, SuiteChoice, ThemeId, ThemePair, resolve_sized};
+use craft::theme::{AppDefaults, AppSizes, ComponentSet, ModeChoice, Size, SizeMap, SizeValue, SuiteChoice, ThemeId, ThemePair, resolve_sized};
 use craft::theme_store::{SelectionChange, SuiteClient};
 use craft::ui::contract::{MemoProps, Tracked};
 use craft::ui::dialog::DialogHost;
@@ -38,7 +38,7 @@ use craft::window::system::NoWindows as Desktop;
 use craft::window::system::SystemWindows as Desktop;
 use craft::window::system::{NoWindows, WindowSystem};
 use photocraft_engine::Session;
-use photocraft_engine::prefs::{AppearanceMode, Preferences, UiDensity};
+use photocraft_engine::prefs::{AppearanceMode, Preferences, UiDensity, UiFontSize};
 use serde_json::Value;
 
 use super::PhotocraftApp;
@@ -287,6 +287,89 @@ fn app_sizes() -> &'static Arc<AppSizes> {
     &SIZES_ONCE
 }
 
+/// PhotoCraft's size overrides with the craft type roles scaled for Interface › UI Font Size.
+/// Scaling the type-role sizes and line heights together lets the framework reserve the room
+/// larger text needs, so dialog rows and buttons stay inside their windows. A scale is built
+/// once and its `Arc` kept, because the runtime's token caches key on its identity.
+fn app_sizes_for(size: UiFontSize) -> Arc<AppSizes> {
+    if size == UiFontSize::Small {
+        return Arc::clone(app_sizes());
+    }
+    static BY_SIZE: std::sync::OnceLock<[(UiFontSize, Arc<AppSizes>); 5]> = std::sync::OnceLock::new();
+    let all = BY_SIZE.get_or_init(|| {
+        let sizes = [UiFontSize::Tiny, UiFontSize::Medium, UiFontSize::Large, UiFontSize::ExtraLarge, UiFontSize::ExtraExtraLarge];
+        sizes.map(|size| {
+            let factor = crate::theme::ui_font_scale(size);
+            let mut scaled = (**app_sizes()).clone();
+            scale_type_roles(&mut scaled, Size::Compact, factor);
+            scale_type_roles(&mut scaled, Size::Comfortable, factor);
+            (size, Arc::new(scaled))
+        })
+    });
+    let index = match size {
+        UiFontSize::Tiny => 0,
+        UiFontSize::Medium => 1,
+        UiFontSize::Large => 2,
+        UiFontSize::ExtraLarge => 3,
+        UiFontSize::ExtraExtraLarge => 4,
+        UiFontSize::Small => return Arc::clone(app_sizes()),
+    };
+    Arc::clone(&all[index].1)
+}
+
+/// Writes `factor`-scaled type-role sizes, line heights and text field widths into `sizes`' set
+/// for `density`, starting from the built-in set with the app's own overrides applied.
+fn scale_type_roles(sizes: &mut AppSizes, density: Size, factor: f32) {
+    let base = craft::theme::sizes::builtin(density).base;
+    let role = |name: &str, style: craft::theme::TypeStyle, read: &dyn Fn(&str) -> Option<f32>, out: &mut Vec<(String, f32)>| {
+        let size_key = format!("typography.{name}.size");
+        let line_key = format!("typography.{name}.line_height");
+        out.push((size_key.clone(), read(&size_key).unwrap_or(style.size) * factor));
+        out.push((line_key.clone(), read(&line_key).unwrap_or(style.line_height) * factor));
+    };
+    let read = |key: &str| -> Option<f32> {
+        let map: &SizeMap = match density {
+            Size::Compact => &sizes.compact,
+            Size::Comfortable => &sizes.comfortable,
+        };
+        map.get(key).or_else(|| sizes.all.get(key)).map(|SizeValue::Number(value)| *value)
+    };
+    let t = base.typography;
+    let mut overrides = Vec::new();
+    for (name, style) in [
+        ("caption", t.caption),
+        ("label", t.label),
+        ("body", t.body),
+        ("body_strong", t.body_strong),
+        ("title", t.title),
+        ("heading", t.heading),
+        ("body_large", t.body_large),
+        ("mono", t.mono),
+        ("display", t.display),
+    ] {
+        role(name, style, &read, &mut overrides);
+    }
+    // Field widths follow the text size, as the framework's own text-size steps do; sliders'
+    // tracks hold no text and keep their length.
+    for (key, value) in [
+        ("size.length.field.sm", base.size.length.field.sm),
+        ("size.length.field.md", base.size.length.field.md),
+        ("size.length.short", base.size.length.short),
+        ("size.length.number.sm", base.size.length.number.sm),
+        ("size.length.number.md", base.size.length.number.md),
+    ] {
+        overrides.push((key.to_owned(), read(key).unwrap_or(value) * factor));
+    }
+    for (key, value) in overrides {
+        let map = match density {
+            Size::Compact => &mut sizes.compact,
+            Size::Comfortable => &mut sizes.comfortable,
+        };
+        let rounded = if key.starts_with("size.length.") { value.round() } else { value };
+        map.insert(key, SizeValue::Number(rounded));
+    }
+}
+
 /// The root values PhotoCraft gives the runtime before the theme, mode, scale and direction: the
 /// contrast, size and sizes a theme's tokens resolve under.
 fn base_root() -> RootEnv {
@@ -410,6 +493,7 @@ impl Framework {
             .scale(Scale::new(crate::prefs_ui::interface_zoom(session.prefs().interface.ui_scale, ctx)))
             .direction(if rtl { Direction::Rtl } else { Direction::Ltr })
             .density(suite_size(session.prefs().interface.density));
+        root.sizes = app_sizes_for(session.prefs().interface.ui_font_size);
         // Read each frame, so a preference change shows at once.
         root.canvas_pattern = session.prefs().interface.show_canvas_dots;
         // Framework tooltips do not consult the egui style delay used by legacy controls.
@@ -1008,5 +1092,41 @@ mod tests {
     #[test]
     fn the_root_carries_the_size_overrides() {
         assert_eq!(*super::base_root().sizes, craft::theme::AppSizes::parse(super::SIZES).unwrap());
+    }
+
+    /// Interface › UI Font Size scales the craft type roles together with their line heights, so
+    /// controls and dialogs reserve the room the larger text needs instead of clipping it.
+    #[test]
+    fn ui_font_size_scales_craft_type_roles_and_their_line_heights() {
+        let number = |sizes: &craft::theme::AppSizes, density: Size, key: &str| {
+            let map = match density {
+                Size::Compact => &sizes.compact,
+                Size::Comfortable => &sizes.comfortable,
+            };
+            match map.get(key).or_else(|| sizes.all.get(key)) {
+                Some(SizeValue::Number(value)) => *value,
+                other => panic!("{key} has a number: {other:?}"),
+            }
+        };
+        for size in [UiFontSize::Medium, UiFontSize::ExtraLarge, UiFontSize::ExtraExtraLarge] {
+            let scaled = super::app_sizes_for(size);
+            let factor = crate::theme::ui_font_scale(size);
+            assert!(Arc::ptr_eq(&scaled, &super::app_sizes_for(size)), "{size:?}'s token set is cached for the runtime's caches");
+            for density in [Size::Compact, Size::Comfortable] {
+                let base = craft::theme::sizes::builtin(density).base;
+                for (role, line) in [
+                    ("label", base.typography.label.line_height),
+                    ("body", base.typography.body.line_height),
+                    ("title", base.typography.title.line_height),
+                ] {
+                    let got = number(&scaled, density, &format!("typography.{role}.line_height"));
+                    assert!((got - line * factor).abs() < 0.01, "{size:?}/{density:?}/{role}: {got} vs {line} × {factor}");
+                    assert!(got > line, "{size:?}/{density:?}/{role}: line height grew");
+                }
+                let field = base.size.length.field.md;
+                let got = number(&scaled, density, "size.length.field.md");
+                assert!((got - (field * factor).round()).abs() < 0.01, "{size:?}/{density:?}: field width follows the type size");
+            }
+        }
     }
 }

@@ -43,15 +43,15 @@ fn lazy_fallbacks_follow_ui_font_size_and_survive_size_changes() {
     ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
     crate::theme::set_ui_font_size(&ctx, UiFontSize::Large);
     add_late_face(&ctx, "test-lazy-fallback");
-    for (size, scale) in [(UiFontSize::Large, 16.0 / 12.0), (UiFontSize::Tiny, 10.0 / 12.0), (UiFontSize::Small, 1.0)] {
+    for size in [UiFontSize::Large, UiFontSize::Tiny, UiFontSize::Small] {
         crate::theme::set_ui_font_size(&ctx, size);
         for _ in 0..2 {
             ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
         }
         let fonts = ctx.fonts(|f| f.definitions().clone());
-        assert_eq!(fonts.font_data.get("test-lazy-fallback").unwrap().tweak.scale, scale);
+        assert_eq!(fonts.font_data.get("test-lazy-fallback").unwrap().tweak.scale, 1.0, "the faces keep their own scale");
         if let Some(face) = craft_faces().first() {
-            assert_eq!(fonts.font_data.get(&face.name()).map(|data| data.tweak.scale), Some(scale), "a craft face is sized like the rest");
+            assert_eq!(fonts.font_data.get(&face.name()).map(|data| data.tweak.scale), Some(1.0), "a craft face keeps its own scale too");
         }
         for family in [FontFamily::Proportional, FontFamily::Monospace] {
             let stack = &fonts.families[&family];
@@ -59,7 +59,8 @@ fn lazy_fallbacks_follow_ui_font_size_and_survive_size_changes() {
             assert_eq!(stack.last().map(String::as_str), Some("test-lazy-fallback"), "fallback stays at the lowest priority");
         }
     }
-    // A face that arrives while the size is already set is sized without a size change.
+    // A face that arrives after size changes stays in the stack and unscaled; text drawn at a
+    // larger type size uses it at that size like every other face.
     crate::theme::set_ui_font_size(&ctx, UiFontSize::Medium);
     for _ in 0..2 {
         ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
@@ -69,8 +70,9 @@ fn lazy_fallbacks_follow_ui_font_size_and_survive_size_changes() {
         ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
     }
     let fonts = ctx.fonts(|f| f.definitions().clone());
-    assert_eq!(fonts.font_data.get("test-later-fallback").unwrap().tweak.scale, 14.0 / 12.0);
-    assert_eq!(fonts.font_data.get("test-lazy-fallback").unwrap().tweak.scale, 14.0 / 12.0, "one rescale, not one per pass");
+    assert_eq!(fonts.font_data.get("test-later-fallback").unwrap().tweak.scale, 1.0);
+    assert_eq!(fonts.font_data.get("test-lazy-fallback").unwrap().tweak.scale, 1.0, "one install for every face");
+    assert_eq!(fonts.families[&FontFamily::Proportional].iter().filter(|n| *n == "test-later-fallback").count(), 1);
 }
 
 #[test]

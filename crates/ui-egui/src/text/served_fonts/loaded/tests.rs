@@ -83,8 +83,7 @@ fn runtime_delivery_reaches_all_ui_families_and_survives_reinstalls() {
             let hosts: Vec<_> = chain.iter().filter(|name| name.starts_with("photocraft-host-font-")).collect();
             assert_eq!(hosts.len(), 1);
             assert_ne!(chain.first(), hosts.first().copied(), "bundled primary face remains first");
-            let expected = if size == photocraft_engine::prefs::UiFontSize::Large { 16.0 / 12.0 } else { 1.0 };
-            assert_eq!(definitions.font_data[hosts[0]].tweak.scale, expected);
+            assert_eq!(definitions.font_data[hosts[0]].tweak.scale, 1.0, "font faces keep their own scale");
         }
     }
     assert!(!cache(&ctx, inter()), "repeated delivery neither copies nor reinstalls");

@@ -877,7 +877,12 @@ impl Tokens {
 
     /// Tokens for the active theme (stored in egui's context data by [`apply`]).
     pub fn get(ctx: &egui::Context) -> Tokens {
-        ctx.data(|d| d.get_temp::<Tokens>(egui::Id::unique("photocraft-theme"))).unwrap_or_else(|| AppTheme::studio().tokens())
+        Self::stored(ctx).unwrap_or_else(|| AppTheme::studio().tokens())
+    }
+
+    /// The published tokens, if [`apply`] has run on `ctx`.
+    pub(crate) fn stored(ctx: &egui::Context) -> Option<Tokens> {
+        ctx.data(|d| d.get_temp::<Tokens>(egui::Id::unique("photocraft-theme")))
     }
 
     /// Thin RGB outlines; the filled bands use the same hues with subdued coverage.
@@ -1008,55 +1013,25 @@ pub fn install_runtime(ctx: &egui::Context, frame: Option<craft::window::policy:
     install_font_stack(ctx, &fonts);
 }
 
-/// Every face of `fonts` at Interface › UI Font Size, egui's default faces the framework adds
-/// included, with the plugin that follows size changes and the loader of system fonts for scripts
-/// nothing else covers. The runtime's install takes no edited stack, so after it this replaces the
-/// stack it just installed.
+/// Installs the stack of `fonts` and the loader of system fonts for scripts nothing else covers.
+/// Interface › UI Font Size scales the craft type-role tokens and egui's text styles rather than
+/// the font faces, so every row and control reserves the line height of the larger text.
 fn install_font_stack(ctx: &egui::Context, fonts: &UiFonts<'_>) {
     let language = crate::i18n::current().code();
-    let mut stack = fonts.stack();
-    for (name, data) in stack.flat_definitions().font_data {
-        let mut data = (*data).clone();
-        size_ui_font(ctx, &name, &mut data);
-        stack.replace(&name, data);
-    }
-    stack.install(ctx);
-    // egui keeps the first plugin of a type, so a re-install (language change) resets the
-    // existing one. The new definitions land next pass: the plugin must not rescale before then.
-    let size = ui_font_size(ctx);
-    if ctx
-        .with_plugin::<UiFontSizePlugin, _>(|plugin| {
-            plugin.applied = size;
-            plugin.defer_after_install = true;
-        })
-        .is_none()
-    {
-        ctx.add_plugin(UiFontSizePlugin { applied: size, defer_after_install: true });
-    }
-    // Installed system fonts for scripts the stack lacks are registered on demand. The loader's faces are
-    // dropped with the stack and take names again, so the sizes recorded for them are forgotten.
-    for (name, ..) in craft::ui::fonts::on_demand_registered(ctx) {
-        ctx.data_mut(|d| d.remove_temp::<f32>(ui_fonts_id().with(name)));
-    }
+    fonts.stack().install(ctx);
     crate::cjk_fonts::on_demand_fonts(language).install(ctx);
-}
-
-/// Has [`install_fonts`]'s stack reached the active fonts? Before that (the first pass, when
-/// the desktop app installs fonts and loads preferences in the same frame) the active fonts
-/// are egui's defaults, and rescaling a copy of those would overwrite the queued stack.
-fn ui_fonts_active(ctx: &egui::Context) -> bool {
-    ctx.fonts(|f| f.definitions().families.contains_key(&FontFamily::Name("medium".into())))
 }
 
 fn ui_fonts_id() -> egui::Id {
     egui::Id::unique("photocraft-ui-fonts")
 }
 
-fn ui_font_size(ctx: &egui::Context) -> UiFontSize {
+pub(crate) fn ui_font_size(ctx: &egui::Context) -> UiFontSize {
     ctx.data(|d| d.get_temp::<UiFontSize>(ui_fonts_id())).unwrap_or_default()
 }
 
-fn font_scale(size: UiFontSize) -> f32 {
+/// The multiplier Interface › UI Font Size gives to interface text.
+pub(crate) fn ui_font_scale(size: UiFontSize) -> f32 {
     match size {
         UiFontSize::Tiny => 10.0 / 12.0,
         UiFontSize::Small => 1.0,
@@ -1067,73 +1042,22 @@ fn font_scale(size: UiFontSize) -> f32 {
     }
 }
 
-/// Register the original multiplier before sizing a face of the installed stack.
-fn size_ui_font(ctx: &egui::Context, name: &str, data: &mut FontData) {
-    ctx.data_mut(|d| d.insert_temp(ui_fonts_id().with(name), data.tweak.scale));
-    data.tweak.scale *= font_scale(ui_font_size(ctx));
+/// `size` at the current Interface › UI Font Size, for egui text drawn outside its text styles.
+pub(crate) fn scaled_font_size(ctx: &egui::Context, size: f32) -> f32 {
+    size * ui_font_scale(ui_font_size(ctx))
 }
 
-/// Apply Interface › UI Font Size independently of display/canvas zoom. Scaling the registered
-/// faces covers explicit RichText and painter font sizes as well as egui's text styles. egui
-/// 0.36 uses these tweaks in shaping and row metrics; the layout tests below guard that contract.
+/// Apply Interface › UI Font Size independently of display/canvas zoom. Sets the preference the
+/// framework's root reads each frame and updates egui's text styles for the panels that use them.
 pub(crate) fn set_ui_font_size(ctx: &egui::Context, size: UiFontSize) {
     if ui_font_size(ctx) == size {
         return;
     }
     ctx.data_mut(|d| d.insert_temp(ui_fonts_id(), size));
+    if let Some(t) = Tokens::stored(ctx) {
+        apply_text_styles(ctx, &t, ui_font_scale(size));
+    }
     ctx.request_repaint();
-}
-
-/// Font access is valid after the first pass, including when preferences load before it.
-/// Keep only the original multipliers, not a second copy of large system font files.
-struct UiFontSizePlugin {
-    applied: UiFontSize,
-    /// `set_fonts` takes effect next pass: skip one hook so the rescale starts from that stack
-    /// and not from the one it replaces.
-    defer_after_install: bool,
-}
-
-impl egui::Plugin for UiFontSizePlugin {
-    fn debug_name(&self) -> &'static str {
-        "photocraft-ui-font-size"
-    }
-
-    fn output_hook(&mut self, ctx: &egui::Context, _output: &mut egui::FullOutput) {
-        let size = ui_font_size(ctx);
-        let deferred = std::mem::take(&mut self.defer_after_install);
-        // A face registered after the install (a served or on-demand fallback) starts at its own scale and has no
-        // recorded original; the faces of the installed stack all have one. Such a face is sized on the pass that
-        // finds it, and the pass after finds none.
-        let unsized_face = size == self.applied && font_scale(size) != 1.0 && !deferred && ui_fonts_active(ctx) && has_unsized_face(ctx);
-        if size == self.applied && !unsized_face {
-            return;
-        }
-        if deferred || !ui_fonts_active(ctx) {
-            // Cloning the active definitions now would discard the queued stack (the desktop
-            // app installs fonts and loads the saved size in its first frame).
-            ctx.request_repaint();
-            return;
-        }
-        // Start from the current stack so lazily registered fallback faces are retained.
-        let mut fonts = ctx.fonts(|f| f.definitions().clone());
-        for (name, data) in &mut fonts.font_data {
-            let id = ui_fonts_id().with(name);
-            // No record: the face came after the install, at the scale it was made with.
-            let original = ctx.data(|d| d.get_temp::<f32>(id)).unwrap_or(data.tweak.scale);
-            ctx.data_mut(|d| d.insert_temp(id, original));
-            Arc::make_mut(data).tweak.scale = original * font_scale(size);
-        }
-        // The on-demand loader registers its faces into these definitions, so they take the size too.
-        ctx.set_fonts(fonts);
-        self.applied = size;
-        ctx.request_repaint();
-    }
-}
-
-/// Whether the active definitions hold a face whose original scale was never recorded.
-fn has_unsized_face(ctx: &egui::Context) -> bool {
-    let names: Vec<String> = ctx.fonts(|f| f.definitions().font_data.keys().cloned().collect());
-    names.iter().any(|name| ctx.data(|d| d.get_temp::<f32>(ui_fonts_id().with(name))).is_none())
 }
 
 pub fn medium(size: f32) -> FontId {
@@ -1194,15 +1118,8 @@ pub fn apply(ctx: &egui::Context, theme: &AppTheme) {
         wv.expansion = 0.0;
     }
     ctx.set_visuals(v);
+    apply_text_styles(ctx, &t, ui_font_scale(ui_font_size(ctx)));
     ctx.global_style_mut(|s| {
-        s.text_styles = [
-            (TextStyle::Small, FontId::proportional(10.5)),
-            (TextStyle::Body, FontId::proportional(if t.pro { 12.0 } else { 12.5 })),
-            (TextStyle::Button, FontId::proportional(if t.pro { 12.0 } else { 12.5 })),
-            (TextStyle::Heading, semibold(15.0)),
-            (TextStyle::Monospace, FontId::monospace(12.0)),
-        ]
-        .into();
         s.spacing.item_spacing = egui::vec2(8.0, 6.0);
         s.spacing.button_padding = egui::vec2(10.0, 4.0);
         s.spacing.interact_size = egui::vec2(24.0, 24.0);
@@ -1227,6 +1144,24 @@ pub fn apply(ctx: &egui::Context, theme: &AppTheme) {
     });
     // egui selects its style branch using OS appearance, independently of PhotoCraft's fixed
     // Dark/Light mode or platform appearance service. Both branches need the selected palette.
+    let style = ctx.global_style();
+    ctx.set_style_of(egui::Theme::Light, Arc::clone(&style));
+    ctx.set_style_of(egui::Theme::Dark, style);
+}
+
+/// egui's text styles at `scale` (Interface › UI Font Size), for the panels and controls that use
+/// egui's own text rather than the craft framework's type roles.
+fn apply_text_styles(ctx: &egui::Context, t: &Tokens, scale: f32) {
+    ctx.global_style_mut(|s| {
+        s.text_styles = [
+            (TextStyle::Small, FontId::proportional(10.5 * scale)),
+            (TextStyle::Body, FontId::proportional(if t.pro { 12.0 } else { 12.5 } * scale)),
+            (TextStyle::Button, FontId::proportional(if t.pro { 12.0 } else { 12.5 } * scale)),
+            (TextStyle::Heading, semibold(15.0 * scale)),
+            (TextStyle::Monospace, FontId::monospace(12.0 * scale)),
+        ]
+        .into();
+    });
     let style = ctx.global_style();
     ctx.set_style_of(egui::Theme::Light, Arc::clone(&style));
     ctx.set_style_of(egui::Theme::Dark, style);

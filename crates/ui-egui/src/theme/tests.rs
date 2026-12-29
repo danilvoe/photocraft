@@ -2,14 +2,19 @@ use super::*;
 
 fn text_sizes(ctx: &egui::Context) -> Vec<egui::Vec2> {
     let mut sizes = Vec::new();
-    // The plugin queues changed fonts at the end of a pass; egui applies them next pass.
     ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
     ctx.run_ui(Default::default(), |ui| {
-        // Include custom painter fonts and explicit RichText sizes, not just text styles.
-        for font in [FontId::proportional(11.5), medium(12.0), semibold(15.0), mono(12.0), TextStyle::Body.resolve(ui.style())] {
-            sizes.push(ui.painter().layout_no_wrap("Interface 123".into(), font, Color32::WHITE).size());
+        // egui's own styles, used by the panels and legacy controls outside the craft framework.
+        for text in ["Interface 123", "Body 123"] {
+            let font = TextStyle::Body.resolve(ui.style());
+            sizes.push(ui.painter().layout_no_wrap(text.into(), font, Color32::WHITE).size());
         }
-        sizes.push(ui.label(egui::RichText::new("Interface 123").size(13.0)).rect.size());
+        sizes.push(ui.label(egui::RichText::new("Label 123")).rect.size());
+        sizes.push(ui.small("Small 123").rect.size());
+        sizes.push(ui.heading("Heading 123").rect.size());
+        // Explicit painter text asks scaled_font_size, as the two custom painters do.
+        let font = FontId::proportional(scaled_font_size(ui.ctx(), 11.5));
+        sizes.push(ui.painter().layout_no_wrap("Painter 123".into(), font, Color32::WHITE).size());
     })
     .textures_delta
     .clear();
@@ -36,7 +41,7 @@ fn ui_font_sizes_scale_shaping_and_row_height_without_accumulating() {
         set_ui_font_size(&ctx, size);
         let measured = text_sizes(&ctx);
         for (before, after) in original.iter().zip(&measured) {
-            let expected = *before * font_scale(size);
+            let expected = *before * ui_font_scale(size);
             assert!((after.x - expected.x).abs() < 1.0, "{size:?}: width {after:?} vs {expected:?}");
             // egui rounds ascent/descent and the final row height to pixels separately.
             assert!((after.y - expected.y).abs() < 1.1, "{size:?}: height {after:?} vs {expected:?}");
@@ -44,7 +49,7 @@ fn ui_font_sizes_scale_shaping_and_row_height_without_accumulating() {
         set_ui_font_size(&ctx, size);
         assert_eq!(text_sizes(&ctx), measured, "setting the same size twice is stable");
     }
-    assert_eq!(ctx.fonts(|f| f.definitions().clone()), definitions, "Small restores original font tweaks exactly");
+    assert_eq!(ctx.fonts(|f| f.definitions().clone()), definitions, "the font faces carry no accumulated size");
     assert_eq!(ctx.zoom_factor(), 1.0);
 }
 
@@ -71,16 +76,12 @@ fn scrollbar_thumb_stays_more_visible_than_its_track_in_every_theme() {
     }
 }
 
-/// The desktop app installs fonts and loads the saved UI Font Size in its first frame, while
-/// egui's default fonts are still active. Any size but Small then panicked on the next pass
-/// ("FontFamily::Name("medium") is not bound to any fonts") because the plugin rescaled a
-/// copy of the defaults and that replaced the queued Inter stack.
+/// The desktop app installs fonts and loads the saved UI Font Size in its first frame. The size
+/// reaches the craft type roles and egui's styles without multiplying the font faces.
 #[test]
 fn saved_ui_font_size_survives_first_frame_install() {
     let ctx = egui::Context::default();
-    let medium_bound = |ctx: &egui::Context| ctx.fonts(|f| f.families().contains(&FontFamily::Name("medium".into())));
     ctx.run_ui(Default::default(), |ui| {
-        assert!(!medium_bound(ui.ctx()), "egui's defaults are active in the first frame");
         install_fonts(ui.ctx());
         apply(ui.ctx(), &AppTheme::pro());
         set_ui_font_size(ui.ctx(), UiFontSize::Medium);
@@ -89,33 +90,25 @@ fn saved_ui_font_size_survives_first_frame_install() {
     .clear();
     let mut width = 0.0;
     ctx.run_ui(Default::default(), |ui| {
-        assert!(medium_bound(ui.ctx()), "the installed stack reaches the second pass");
-        width = ui.painter().layout_no_wrap("PhotoCraft".into(), medium(13.0), Color32::WHITE).size().x;
+        let font = TextStyle::Body.resolve(ui.style());
+        width = ui.painter().layout_no_wrap("PhotoCraft".into(), font, Color32::WHITE).size().x;
     })
     .textures_delta
     .clear();
     assert!(width > 0.0);
-    // The saved size applies one pass later, from the installed stack.
-    ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
-    let mut scaled = 0.0;
-    ctx.run_ui(Default::default(), |ui| {
-        assert!(medium_bound(ui.ctx()));
-        scaled = ui.painter().layout_no_wrap("PhotoCraft".into(), medium(13.0), Color32::WHITE).size().x;
-    })
-    .textures_delta
-    .clear();
-    assert!((scaled - width * font_scale(UiFontSize::Medium)).abs() < 1.0, "{scaled} vs {width} × 14/12");
-    // Re-installing (a language change) keeps the size and the named families.
+    // Re-installing fonts (a language change) keeps the size.
     ctx.run_ui(Default::default(), |ui| install_fonts(ui.ctx())).textures_delta.clear();
     for _ in 0..2 {
         ctx.run_ui(Default::default(), |ui| {
-            assert!(medium_bound(ui.ctx()));
-            let w = ui.painter().layout_no_wrap("PhotoCraft".into(), medium(13.0), Color32::WHITE).size().x;
-            assert!((w - scaled).abs() < 1.0, "{w} vs {scaled}");
+            let font = TextStyle::Body.resolve(ui.style());
+            let w = ui.painter().layout_no_wrap("PhotoCraft".into(), font, Color32::WHITE).size().x;
+            assert!((w - width).abs() < 1.0, "{w} vs {width}");
         })
         .textures_delta
         .clear();
     }
+    let face_scale = ctx.fonts(|f| f.definitions().font_data["Inter"].tweak.scale);
+    assert_eq!(face_scale, 1.0, "the faces keep their own scale; layout follows the scaled styles");
 }
 
 #[test]

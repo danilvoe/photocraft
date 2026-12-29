@@ -191,10 +191,12 @@ until winit supports Wayland drops.
 
 Interface → UI Font Size changes interface text independently of UI Scale and canvas zoom.
 Tiny, Small (the default), Medium, Large, Extra Large and Extra Extra Large use 10/12, 1,
-14/12, 16/12, 20/12 and 24/12 of the theme's original
-font sizes, preserving the relative sizes of headings, captions and numeric fields. Apply or OK
-updates text immediately; the choice persists across launches and theme changes. CJK fallback
-fonts use the same size, including fonts loaded after the preference changes. The Aurora tablet
+14/12, 16/12, 20/12 and 24/12 of the theme's original font sizes, preserving the relative sizes
+of headings, captions and numeric fields. It scales the craft type-role sizes together with their
+line heights and the text field widths, and egui's text styles for the panels outside the
+framework, so buttons, rows and dialogs grow enough for the larger text instead of clipping it.
+Apply or OK updates text immediately; the choice persists across launches and theme changes. CJK
+fallback fonts use the same size, including fonts loaded after the preference changes. The Aurora tablet
 build starts at Extra Large (20/12) instead of Small, and keeps a later explicit choice of Small.
 Aurora's launcher owns its window, so the Aurora build's title bar omits the minimize, maximize
 and close caption buttons, including after the frame policy refreshes the desktop layout on focus.

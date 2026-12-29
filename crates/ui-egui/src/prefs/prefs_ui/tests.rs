@@ -736,12 +736,14 @@ fn ui_font_size_commands_follow_themes_and_dpi_and_reset_live() {
             ctx.run_ui(input.clone(), |ui| tick(&mut app, ui.ctx())).textures_delta.clear();
         }
         assert!((ctx.pixels_per_point() - expected).abs() < 1e-4);
-        assert_eq!(ctx.fonts(|f| f.definitions().font_data["Inter"].tweak.scale), 16.0 / 12.0);
+        assert!(ctx.global_style().text_styles[&egui::TextStyle::Body].size > 15.0, "{theme}: the body style grew");
+        assert_eq!(ctx.fonts(|f| f.definitions().font_data["Inter"].tweak.scale), 1.0);
     }
     app.run("prefs.reset", json!({"path": "interface.uiFontSize"})).unwrap();
     for _ in 0..2 {
         ctx.run_ui(input.clone(), |ui| tick(&mut app, ui.ctx())).textures_delta.clear();
     }
+    assert!(ctx.global_style().text_styles[&egui::TextStyle::Body].size < 13.0);
     assert_eq!(ctx.fonts(|f| f.definitions().font_data["Inter"].tweak.scale), 1.0);
     assert!((ctx.pixels_per_point() - 1.5).abs() < 1e-4, "resetting font size keeps UI Scale");
 }
