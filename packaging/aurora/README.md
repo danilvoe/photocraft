@@ -311,10 +311,10 @@ GUI-бинарник экспортирует `main` (флаг линкера `-
 Окно открывается на устройстве через `wl_shell` и `qt_surface_extension` — порт в форке
 `danilvoe/winit`, ветка `aurora/m0-2` (`a250f92c`, `docs/aurora-winit-port.md` §11). Первый кадр
 требует патчей `wgpu-hal` 30.0.1 для Android-EGL на Wayland (§11.5–11.6, §11.8) и чтения
-float-текстур на Mali (§11.6); они закреплены в форке `danilvoe/wgpu`, а `aurora-winit` из SDK
-`auroracraft` (rev из `Cargo.toml`) фиксирует форк `danilvoe/winit` и включает фичу
-`wayland-maliit`; GL-only instance на Авроре и при `PHOTOCRAFT_GL=1` задаёт
-`aurora_wgpu::instance::apply_backends`. Окно 1200×2000 с интерфейсом PhotoCraft видно, кадры идут; GPU-канвас и
+float-текстур на Mali (§11.6); они закреплены в форке `danilvoe/wgpu`, а `aurora-egui` из SDK
+`auroracraft` (rev из `Cargo.toml`) применяет GL-only instance на Авроре и при `PHOTOCRAFT_GL=1`
+через `aurora-wgpu`, а `aurora-winit` фиксирует форк `danilvoe/winit` с фичей `wayland-maliit` и
+отдаёт `KeyboardInset` через `aurora-egui`. Окно 1200×2000 с интерфейсом PhotoCraft видно, кадры идут; GPU-канвас и
 GPU-композитор работают на Mali и включены по умолчанию.
 
 Своя строка заголовка остаётся, но классических кнопок окна (свернуть, развернуть, закрыть) нет:
@@ -329,8 +329,8 @@ UI font size сохраняется. Размер шрифта масштаби�
 File › Open и Save используют встроенный egui-выбор файлов (без портала и GTK), стартуя в
 `~/Pictures`; настройки сохраняются в data-каталоге приложения. `PHOTOCRAFT_CPU_CANVAS=1` возвращает
 CPU-канвас. Нижний отступ экранной клавиатуры Maliit приходит из winit (`ime_keyboard_inset`) через
-`aurora_winit::keyboard::KeyboardInset` (SDK `auroracraft`) и передаётся в `safe_area_insets` перед
-раскладкой кадра.
+`aurora_egui::keyboard::keyboard_inset_callback` (SDK `auroracraft`, поверх `aurora-winit`) и
+передаётся в `safe_area_insets` перед раскладкой кадра.
 
 `PHOTOCRAFT_LOG=error|warn|info|debug|trace` включает stderr-лог приложения и его зависимостей
 (`crates/aurora-platform/src/logging.rs` в SDK `auroracraft`, имя переменной передаёт PhotoCraft); без переменной лог выключен. Это единственный

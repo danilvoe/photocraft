@@ -130,10 +130,7 @@ fn run() -> Result<(), String> {
             let mut services = services::native(&cc.egui_ctx, &data_dir);
             // The Maliit keyboard overlays the window instead of resizing it; expose its bottom
             // inset so the app can keep panels and text fields above it.
-            if let Some(window) = cc.winit_window().cloned() {
-                let inset = aurora_winit::keyboard::KeyboardInset::new(window);
-                services.keyboard_inset = Some(Box::new(inset.callback()));
-            }
+            services.keyboard_inset = aurora_egui::keyboard::keyboard_inset_callback(cc);
             let mut app = PhotocraftApp::with_context(cc.egui_ctx.clone(), Session::new(), services);
             app.open_suite(&cc.egui_ctx);
             // The window itself always draws through wgpu; hand the same adapter to the document
@@ -170,29 +167,14 @@ fn aurora_frame(mut decision: window_policy::Decision) -> window_policy::Decisio
 }
 
 fn native_options(frame: &Frame, persistence_path: PathBuf) -> eframe::NativeOptions {
-    let viewport = egui::ViewportBuilder::default()
-        .with_app_id(os_window::app_id())
-        .with_title(APP_NAME)
-        .with_inner_size(WINDOW_SIZE)
-        .with_min_inner_size(MIN_WINDOW_SIZE)
-        .with_drag_and_drop(true);
-    let mut options = eframe::NativeOptions {
-        viewport: window_policy::apply(viewport, frame),
-        centered: true,
-        // PhotoCraft ships its own fonts (craft-fonts); eframe's system-font provider would make
-        // glyph choice machine-dependent, as it would in the desktop app.
-        system_font_fallback: false,
-        // eframe saves the window geometry and the egui panel sizes beside the settings, as the
-        // desktop app does.
-        persistence_path: Some(persistence_path),
-        ..Default::default()
-    };
-    // Aurora 5.1 has no Vulkan driver, so a wgpu instance left on the default backends finds no
-    // adapter at all there. `PHOTOCRAFT_GL=1` asks for the same instance on a desktop host, which
-    // is where the device's renderer can be exercised with a debugger.
-    if let eframe::egui_wgpu::WgpuSetup::CreateNew(create) = &mut options.wgpu_options.wgpu_setup {
-        aurora_wgpu::instance::apply_backends(&mut create.instance_descriptor, gl_requested());
-    }
+    let config = aurora_egui::options::WindowConfig::new(APP_NAME, os_window::app_id(), WINDOW_SIZE)
+        .with_min_inner_size(MIN_WINDOW_SIZE);
+    // Aurora 5.1 has no Vulkan driver, so the SDK forces a GL-only wgpu instance on Aurora;
+    // `PHOTOCRAFT_GL=1` asks for the same instance on a desktop host, which is where the device's
+    // renderer can be exercised with a debugger. eframe saves the window geometry and the egui
+    // panel sizes beside the settings, as the desktop app does.
+    let mut options = aurora_egui::options::native_options(config, Some(persistence_path), gl_requested());
+    options.viewport = window_policy::apply(options.viewport, frame);
     options
 }
 
