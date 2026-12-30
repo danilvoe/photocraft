@@ -9,6 +9,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use aurora_platform::dirs::Identity;
+use aurora_platform::files::AllowedRoots;
 use craft::host::{FileError, Files, PendingPick, PickId, PickRequest, Picked, WriteIntent};
 use egui::Context;
 use photocraft_doc::Document;
@@ -20,11 +22,13 @@ use photocraft_ui_egui::{ExportSettings, FileStamp, Services};
 const UI_FONT_DEFAULT_MARKER: &str = "aurora-ui-font-default-v1";
 
 /// The services the Aurora editor can answer today.
-pub fn native(ctx: &Context, data_dir: &Path) -> Services {
+pub fn native(ctx: &Context, data_dir: &Path, identity: Identity) -> Services {
     let repaint = ctx.clone();
     let wake = craft::host::Wake::new(move || repaint.request_repaint());
     let (service, panels) = craft::dialogs::service::FileService::new(wake);
-    let files: Arc<dyn Files> = Arc::new(AuroraFiles { inner: Arc::new(service), start_dir: aurora_platform::files::pictures_dir() });
+    let allowed = AllowedRoots::for_identity(identity);
+    let files: Arc<dyn Files> = Arc::new(AuroraFiles { inner: Arc::new(service), start_dir: aurora_platform::files::pictures_dir(), allowed: allowed.clone() });
+    let write_allowed = allowed;
     Services {
         files: Some(files),
         file_panels: Some(panels),
@@ -35,7 +39,13 @@ pub fn native(ctx: &Context, data_dir: &Path) -> Services {
         export: Some(Box::new(|document: &Document, path: &str, settings: &ExportSettings| {
             photocraft_io::export(document, path, &settings.io_options()).map(|result| (result.bytes, result.warnings)).map_err(|error| error.to_string())
         })),
-        write: Some(Box::new(|path: &str, bytes: &[u8]| aurora_platform::files::write_atomic(Path::new(path), bytes))),
+        write: Some(Box::new(move |path: &str, bytes: &[u8]| {
+            let path = Path::new(path);
+            if aurora_platform::is_aurora() {
+                write_allowed.check(path).map_err(|error| error.to_string())?;
+            }
+            aurora_platform::files::write_atomic(path, bytes)
+        })),
         file_stamp: Some(Box::new(|path: &str| {
             let metadata = std::fs::metadata(path).ok()?;
             Some(FileStamp { len: metadata.len(), modified: metadata.modified().ok() })
@@ -87,6 +97,13 @@ fn prepare_request(mut request: PickRequest, start_dir: Option<&Path>) -> PickRe
 struct AuroraFiles {
     inner: Arc<craft::dialogs::service::FileService>,
     start_dir: Option<PathBuf>,
+    allowed: AllowedRoots,
+}
+
+impl AuroraFiles {
+    fn ensure_allowed(&self, path: &Path) -> Result<(), FileError> {
+        if aurora_platform::is_aurora() { self.allowed.check(path).map_err(|_| FileError::PermissionDenied(path.to_path_buf())) } else { Ok(()) }
+    }
 }
 
 impl Files for AuroraFiles {
@@ -107,10 +124,12 @@ impl Files for AuroraFiles {
     }
 
     fn read(&self, path: &Path) -> Result<Vec<u8>, FileError> {
+        self.ensure_allowed(path)?;
         self.inner.read(path)
     }
 
     fn write(&self, path: &Path, bytes: &[u8], intent: WriteIntent) -> Result<bool, FileError> {
+        self.ensure_allowed(path)?;
         self.inner.write(path, bytes, intent)
     }
 

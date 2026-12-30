@@ -127,7 +127,7 @@ fn run() -> Result<(), String> {
         Box::new(move |cc| {
             // `setup_window` is `setup_context` plus the look of the frame the decision chose.
             PhotocraftApp::setup_window(&cc.egui_ctx, AppTheme::default(), decision, Some(&data_dir));
-            let mut services = services::native(&cc.egui_ctx, &data_dir);
+            let mut services = services::native(&cc.egui_ctx, &data_dir, IDENTITY);
             // The Maliit keyboard overlays the window instead of resizing it; expose its bottom
             // inset so the app can keep panels and text fields above it.
             services.keyboard_inset = aurora_egui::keyboard::keyboard_inset_callback(cc);

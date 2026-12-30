@@ -204,8 +204,10 @@ packaging/aurora/
       понятная ошибка вне разрешённых каталогов. Без `xdg-desktop-portal`, без GTK. **Частично:**
       `services::native` подключает `craft::dialogs::service::FileService`/`FilePanels` с принудительным
       встроенным `FileChooser` (`fallback = true`) и стартом в `~/Pictures`; стартовый каталог,
-      атомарная запись и same-entry вынесены в `aurora_platform::files`, контракт chooser — туда же;
-      остались явная ошибка вне разрешённых каталогов и проверка на устройстве.
+      атомарная запись, same-entry и `AllowedRoots` вынесены в `aurora_platform::files` (на Авроре
+      чтение/запись вне разрешённых папок возвращают `PermissionDenied`, запись — понятную ошибку),
+      в SDK также есть общий `aurora_egui::files::FileChooser`; осталась проверка на устройстве и
+      решение, заменять ли craft-chooser на SDK-modal.
 - [ ] M3-2. Заменить `rfd::MessageDialog` в `apps/photocraft/src/main.rs` и `startup_report.rs` на egui-модал.
 - [ ] M3-3. Буфер обмена: текст и PNG через `wl_data_device` (протокол в композиторе есть); при отказе —
       явное «недоступно». `wlr-data-control` не использовать.
