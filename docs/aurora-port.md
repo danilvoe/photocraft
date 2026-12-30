@@ -68,6 +68,7 @@ apps/photocraft-aurora/        L6, новый крейт
   # крейт `aurora-platform`: обнаружение Авроры, пути /srv/shared/$Org/$App/{data,cache} и XDG-фолбэк,
   # stderr-лог (<PRODUCT>_LOG), preflight библиотек; в продукт не копируются.
   # крейт `aurora-winit`: пин winit-форка с `wayland-maliit` и `KeyboardInset` (нижний отступ Maliit);
+  # крейт `aurora-wgpu`: пин `wgpu-hal`, GL-only instance на Авроре и при `PHOTOCRAFT_GL=1`, limits;
   # запланированные сервисы (ещё не реализованы): files/clipboard/open_uri/intents/theme
   # общий packaging pipeline — в SDK `auroracraft` (scripts/build-aurora.sh, aurora-version.sh,
   # validate-rpm.sh и packaging/templates/*.in): spec и desktop рендерятся из шаблонов, не копируются.

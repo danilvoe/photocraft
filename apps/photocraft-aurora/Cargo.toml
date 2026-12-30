@@ -18,6 +18,8 @@ path = "src/main.rs"
 aurora-platform = { workspace = true }
 # Shared Aurora window services: pinned winit fork with the Maliit keyboard bridge and its inset.
 aurora-winit = { workspace = true }
+# Shared Aurora GL rules: GL-only wgpu instance on Aurora and for host debugging.
+aurora-wgpu = { workspace = true }
 # Platform services for the in-app file chooser and the persistent preferences store.
 craft = { workspace = true, features = ["ui", "dialogs", "settings"] }
 photocraft-doc = { workspace = true }

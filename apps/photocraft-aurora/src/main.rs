@@ -190,10 +190,8 @@ fn native_options(frame: &Frame, persistence_path: PathBuf) -> eframe::NativeOpt
     // Aurora 5.1 has no Vulkan driver, so a wgpu instance left on the default backends finds no
     // adapter at all there. `PHOTOCRAFT_GL=1` asks for the same instance on a desktop host, which
     // is where the device's renderer can be exercised with a debugger.
-    if (aurora_platform::is_aurora() || gl_requested())
-        && let eframe::egui_wgpu::WgpuSetup::CreateNew(create) = &mut options.wgpu_options.wgpu_setup
-    {
-        create.instance_descriptor.backends = eframe::wgpu::Backends::GL;
+    if let eframe::egui_wgpu::WgpuSetup::CreateNew(create) = &mut options.wgpu_options.wgpu_setup {
+        aurora_wgpu::instance::apply_backends(&mut create.instance_descriptor, gl_requested());
     }
     options
 }

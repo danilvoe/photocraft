@@ -313,7 +313,8 @@ GUI-бинарник экспортирует `main` (флаг линкера `-
 требует патчей `wgpu-hal` 30.0.1 для Android-EGL на Wayland (§11.5–11.6, §11.8) и чтения
 float-текстур на Mali (§11.6); они закреплены в форке `danilvoe/wgpu`, а `aurora-winit` из SDK
 `auroracraft` (rev из `Cargo.toml`) фиксирует форк `danilvoe/winit` и включает фичу
-`wayland-maliit`. Окно 1200×2000 с интерфейсом PhotoCraft видно, кадры идут; GPU-канвас и
+`wayland-maliit`; GL-only instance на Авроре и при `PHOTOCRAFT_GL=1` задаёт
+`aurora_wgpu::instance::apply_backends`. Окно 1200×2000 с интерфейсом PhotoCraft видно, кадры идут; GPU-канвас и
 GPU-композитор работают на Mali и включены по умолчанию.
 
 Своя строка заголовка остаётся, но классических кнопок окна (свернуть, развернуть, закрыть) нет:
