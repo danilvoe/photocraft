@@ -537,8 +537,9 @@ dependencies = [
 [[package]]
 name = "aurora-egui"
 version = "0.1.0"
-source = "git+https://gitflic.ru/project/lifeteo/auroracraft.git?rev=a11f22a90f1016f32d4c7090eedd3fa937d7f4eb#a11f22a90f1016f32d4c7090eedd3fa937d7f4eb"
+source = "git+https://gitflic.ru/project/lifeteo/auroracraft.git?rev=70c8240444ebe32c4054fe3c4741d95281e33e27#70c8240444ebe32c4054fe3c4741d95281e33e27"
 dependencies = [
+ "aurora-platform",
  "aurora-wgpu",
  "aurora-winit",
  "eframe",
@@ -547,7 +548,7 @@ dependencies = [
 [[package]]
 name = "aurora-platform"
 version = "0.1.0"
-source = "git+https://gitflic.ru/project/lifeteo/auroracraft.git?rev=a11f22a90f1016f32d4c7090eedd3fa937d7f4eb#a11f22a90f1016f32d4c7090eedd3fa937d7f4eb"
+source = "git+https://gitflic.ru/project/lifeteo/auroracraft.git?rev=70c8240444ebe32c4054fe3c4741d95281e33e27#70c8240444ebe32c4054fe3c4741d95281e33e27"
 dependencies = [
  "log",
 ]
@@ -555,7 +556,7 @@ dependencies = [
 [[package]]
 name = "aurora-wgpu"
 version = "0.1.0"
-source = "git+https://gitflic.ru/project/lifeteo/auroracraft.git?rev=a11f22a90f1016f32d4c7090eedd3fa937d7f4eb#a11f22a90f1016f32d4c7090eedd3fa937d7f4eb"
+source = "git+https://gitflic.ru/project/lifeteo/auroracraft.git?rev=70c8240444ebe32c4054fe3c4741d95281e33e27#70c8240444ebe32c4054fe3c4741d95281e33e27"
 dependencies = [
  "aurora-platform",
  "pollster 1.0.1",
@@ -565,7 +566,7 @@ dependencies = [
 [[package]]
 name = "aurora-winit"
 version = "0.1.0"
-source = "git+https://gitflic.ru/project/lifeteo/auroracraft.git?rev=a11f22a90f1016f32d4c7090eedd3fa937d7f4eb#a11f22a90f1016f32d4c7090eedd3fa937d7f4eb"
+source = "git+https://gitflic.ru/project/lifeteo/auroracraft.git?rev=70c8240444ebe32c4054fe3c4741d95281e33e27#70c8240444ebe32c4054fe3c4741d95281e33e27"
 dependencies = [
  "aurora-platform",
  "log",

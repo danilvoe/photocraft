@@ -167,8 +167,7 @@ fn aurora_frame(mut decision: window_policy::Decision) -> window_policy::Decisio
 }
 
 fn native_options(frame: &Frame, persistence_path: PathBuf) -> eframe::NativeOptions {
-    let config = aurora_egui::options::WindowConfig::new(APP_NAME, os_window::app_id(), WINDOW_SIZE)
-        .with_min_inner_size(MIN_WINDOW_SIZE);
+    let config = aurora_egui::options::WindowConfig::new(APP_NAME, os_window::app_id(), WINDOW_SIZE).with_min_inner_size(MIN_WINDOW_SIZE);
     // Aurora 5.1 has no Vulkan driver, so the SDK forces a GL-only wgpu instance on Aurora;
     // `PHOTOCRAFT_GL=1` asks for the same instance on a desktop host, which is where the device's
     // renderer can be exercised with a debugger. eframe saves the window geometry and the egui
@@ -198,37 +197,7 @@ fn gl_requested() -> bool {
 
 /// The facts worth having from a device with no debugger, printed before anything else starts.
 fn print_diagnostics() {
-    let aurora = aurora_platform::is_aurora();
-    let dirs = aurora_platform::dirs::current(&IDENTITY);
-    let missing = aurora_platform::preflight::missing_here();
-    println!("{APP_NAME} {} (Aurora shell)", photocraft_engine::build_info::VERSION);
-    println!("os: {} ({})", std::env::consts::OS, aurora_platform::os_release_name().as_deref().unwrap_or("no /etc/os-release"));
-    println!("arch: {} ({} bit)", std::env::consts::ARCH, usize::BITS);
-    println!("WAYLAND_DISPLAY: {}", presence("WAYLAND_DISPLAY"));
-    println!("DISPLAY: {}", presence("DISPLAY"));
-    println!("Aurora OS: {}", yes_no(aurora));
-    println!("required libraries: {}", aurora_platform::preflight::REQUIRED.join(", "));
-    println!("library check: {}", if missing.is_empty() { "ok".to_owned() } else { format!("missing {}", missing.join(", ")) });
-    println!("data folder: {} ({})", dirs.data.display(), existing(&dirs.data));
-    println!("cache folder: {} ({})", dirs.cache.display(), existing(&dirs.cache));
-}
-
-/// Whether `name` is in the environment, without printing its value: a display name can name a
-/// socket that belongs to another session.
-fn presence(name: &str) -> &'static str {
-    match std::env::var_os(name) {
-        Some(value) if !value.is_empty() => "set",
-        Some(_) => "empty",
-        None => "unset",
-    }
-}
-
-fn yes_no(value: bool) -> &'static str {
-    if value { "yes" } else { "no" }
-}
-
-fn existing(path: &Path) -> &'static str {
-    if path.is_dir() { "exists" } else { "not there yet" }
+    print!("{}", aurora_platform::diagnostics::Diagnostics::new(APP_NAME, photocraft_engine::build_info::VERSION, "Aurora shell", IDENTITY).render());
 }
 
 #[cfg(test)]

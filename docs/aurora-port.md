@@ -71,7 +71,8 @@ apps/photocraft-aurora/        L6, новый крейт
   # GL-only wgpu instance (через `aurora-wgpu`) и `KeyboardInset` (через `aurora-winit`);
   # крейт `aurora-winit`: пин winit-форка с `wayland-maliit` и `KeyboardInset` (нижний отступ Maliit);
   # крейт `aurora-wgpu`: пин `wgpu-hal`, GL-only instance на Авроре и при `PHOTOCRAFT_GL=1`, limits;
-  # запланированные сервисы (ещё не реализованы): files/clipboard/open_uri/intents/theme
+  # files/open_uri/intents/diagnostics уже в SDK aurora-platform (open_uri подключён в services.rs);
+  # запланированные сервисы: clipboard/theme и полный egui-chooser в самом SDK
   # общий packaging pipeline — в SDK `auroracraft` (scripts/build-aurora.sh, aurora-version.sh,
   # validate-rpm.sh и packaging/templates/*.in): spec и desktop рендерятся из шаблонов, не копируются.
   # sdk-root.sh берёт SDK по тому же rev, что `aurora-platform` в Cargo.toml (env, сосед, кэш).
@@ -202,14 +203,20 @@ packaging/aurora/
 - [ ] M3-1. `Files`: свой egui-браузер (старт в `~/Pictures`, фильтры форматов, «Сохранить как»), плюс
       понятная ошибка вне разрешённых каталогов. Без `xdg-desktop-portal`, без GTK. **Частично:**
       `services::native` подключает `craft::dialogs::service::FileService`/`FilePanels` с принудительным
-      встроенным `FileChooser` (`fallback = true`) и стартом в `~/Pictures`; остались явная ошибка вне
-      разрешённых каталогов и проверка на устройстве.
+      встроенным `FileChooser` (`fallback = true`) и стартом в `~/Pictures`; стартовый каталог,
+      атомарная запись и same-entry вынесены в `aurora_platform::files`, контракт chooser — туда же;
+      остались явная ошибка вне разрешённых каталогов и проверка на устройстве.
 - [ ] M3-2. Заменить `rfd::MessageDialog` в `apps/photocraft/src/main.rs` и `startup_report.rs` на egui-модал.
 - [ ] M3-3. Буфер обмена: текст и PNG через `wl_data_device` (протокол в композиторе есть); при отказе —
       явное «недоступно». `wlr-data-control` не использовать.
-- [ ] M3-4. `open_uri`: интент `OpenURI` (`ru.omp.RuntimeManager`), фолбэк с сообщением.
+- [ ] M3-4. `open_uri`: интент `OpenURI` (`ru.omp.RuntimeManager`), фолбэк с сообщением. **Частично:**
+      реализовано в SDK `aurora_platform::open_uri` (свой D-Bus-клиент, без `xdg-open`), подключено в
+      `services::native` как `Services::open_url`; проверено на хосте с поддельным RuntimeManager на
+      реальном `dbus-daemon`, на устройстве ещё не проверялось, фолбэк-сообщение в UI не добавлено.
 - [ ] M3-5. Интенты: `Start` (повторный тап поднимает окно), открытие изображения из «Файлов»
-      (`MimeType` в `.desktop` + обработчик аргументов/интента).
+      (`MimeType` в `.desktop` + обработчик аргументов/интента). В SDK есть
+      `aurora_platform::intents::IntentHandler` и `aurora_egui::lifecycle::start_intent_handler`;
+      в PhotoCraft ещё нужно добавить `ExecDBus`/регистрацию сервиса и проверить на устройстве.
 - [ ] M3-6. Пути и разрешения: `Permissions=Pictures;UserDirs;Internet`, `OrganizationName`/`ApplicationName`,
       `~/Pictures` по умолчанию для Open/Save, `/srv/shared/<org>/...` для настроек и кэша.
       На `/opt/app/...` не писать — каталог только на чтение. **Частично:** `.desktop`, `/srv/shared` и
