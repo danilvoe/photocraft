@@ -16,17 +16,23 @@ userspace) и `aarch64` (64-битные устройства), а также RP
 ```
 packaging/aurora/
   README.md                              этот файл
-  build.sh                               CLI: cross build -> staging -> rpmbuild -> подпись/валидация
-  build-gui.sh                           GUI (photocraft-aurora): точный процесс сборки и RPM
+  build.sh                               CLI: тонкая обёртка над SDK build-aurora.sh
+  build-gui.sh                           GUI (photocraft-aurora): тонкая обёртка над SDK build-aurora.sh
+  version.sh                             печать версии через SDK aurora-version.sh
+  photocraft-cli.conf                    конфиг пакета CLI (id, Cargo-пакет, desktop, иконки)
+  photocraft-aurora.conf                 конфиг пакета GUI (id, Cargo-пакет, desktop, иконки)
   cross-armv7hl.toml, cross-aarch64.toml точные CROSS_CONFIG для GUI (локальные образы + линкеры)
   Dockerfile.armv7hl                     образ cross: Ubuntu 22.04 + GCC 12 armhf
   Dockerfile.aarch64                     образ cross: Ubuntu 22.04 + GCC 12 arm64
-  rpm/ru.lifeteo.photocraft-cli.spec пакет CLI
-  rpm/ru.lifeteo.photocraft.spec     пакет GUI
-  rpm/ru.lifeteo.photocraft.desktop  .desktop приложения
+  RELEASE                                номер релиза Авроры (RPM Release)
   rpm/manifest.json                      образец манифеста (только для 5.2+, по умолчанию не ставится)
   rpm/icons/{86x86,108x108,128x128,172x172}/ru.lifeteo.photocraft.png
 ```
+
+RPM-spec и `.desktop` в продукте не хранятся: их рендерит общий SDK `auroracraft`
+(`scripts/build-aurora.sh` + `packaging/templates/`). Контракт конфига и шаблонов —
+`auroracraft/packaging/README.md`. Общий pipeline живёт в соседнем checkout SDK; путь можно
+переопределить `AURORACRAFT_DIR`.
 
 `Cross.toml` в корне репозитория направляет `armv7-unknown-linux-gnueabihf` на
 `packaging/aurora/Dockerfile.armv7hl`, а `aarch64-unknown-linux-gnu` — на
@@ -46,6 +52,9 @@ packaging/aurora/
   - `$HOME/AuroraPlatformSDK/targets/AuroraOS-5.2.1.110-base-aarch64/usr/bin`
   Добавьте нужный каталог в `PATH`, либо вызывайте инструменты по полному пути.
 - ImageMagick (`magick`) — только чтобы перегенерировать иконки.
+- Checkout общего SDK `auroracraft` рядом с репозиторием (`../auroracraft`) или путь к нему в
+  `AURORACRAFT_DIR`: оттуда берутся `scripts/build-aurora.sh`, `scripts/aurora-version.sh`,
+  `scripts/validate-rpm.sh` и шаблоны spec/desktop.
 
 Ключи и сертификаты подписи в репозиторий не кладутся: скрипты берут пути из `AURORA_KEY` и
 `AURORA_CERT`. Для обновления установленного на устройстве пакета должен использоваться тот же
@@ -61,7 +70,7 @@ cd packaging/aurora
 ./build.sh aarch64   # 64-битные устройства
 ```
 
-Шаги:
+Шаги (их выполняет `auroracraft/scripts/build-aurora.sh` по `photocraft-cli.conf`):
 
 1. версия пакета Авроры — это `<версия workspace>-<номер релиза Авроры>` (RPM `Version` и
    `Release`): база читается из `[workspace.package]` в корневом `Cargo.toml`, номер релиза — из
@@ -71,10 +80,12 @@ cd packaging/aurora
 2. `cross build -p photocraft-cli --release --target <target> --no-default-features` с
    `PHOTOCRAFT_OVERRIDE_VERSION=<версия Авроры>`, чтобы бинарник показывал ту же версию;
    (опционально `--features gpu,heif`);
-3. бинарник, `.desktop` и иконки копируются в `build/stage/` (иконки — под именем пакета);
-4. `rpmbuild -bb` с временным topdir. По умолчанию используется хостовая сборка (preview); для
-   пакета, который примет `rpmsign-external` и `rpm-validator`, укажите `AURORA_RPM_CHROOT` —
-   корневой каталог Aurora x86_64 из Platform SDK, сборка идёт внутри `chroot` его rpm 4.16;
+3. бинарник, отрендеренный `.desktop` и иконки копируются в `build/stage/` (иконки — под именем
+   пакета);
+4. из общего шаблона рендерится RPM-spec и вызывается `rpmbuild -bb` с временным topdir. По
+   умолчанию для CLI используется хостовая сборка (preview); для пакета, который примет
+   `rpmsign-external` и `rpm-validator`, укажите `AURORA_RPM_CHROOT` — корневой каталог Aurora
+   x86_64 из Platform SDK, сборка идёт внутри `chroot` его rpm 4.16;
 5. по флагам — подпись и валидация;
 6. RPM копируется в `build/`; после успешной сборки промежуточные `build/stage/` и `build/rpmbuild/`
    удаляются, при ошибке остаются для разбора.
@@ -85,10 +96,11 @@ cd packaging/aurora
 packaging/aurora/build/ru.lifeteo.photocraft-cli-0.23.1-7.armv7hl.rpm
 ```
 
-Полную версию пакета `<версия>-<релиз>` печатает `packaging/aurora/version.sh`; при сборке
-GUI-пакета её нужно разделить на `--define "aurora_version <версия>"` и
-`--define "aurora_release <релиз>"`, а в `PHOTOCRAFT_OVERRIDE_VERSION` передать целиком, чтобы
-`--version` на устройстве показывал версию Авроры (`PhotoCraft 0.23.1-7 (Aurora)`).
+Полную версию пакета `<версия>-<релиз>` печатает `packaging/aurora/version.sh` (обёртка над
+`auroracraft/scripts/aurora-version.sh`); SDK-скрипт сам делит её на `--define "aurora_version
+<версия>"` и `--define "aurora_release <релиз>"`, а в `PHOTOCRAFT_OVERRIDE_VERSION` передаёт
+целиком, чтобы `--version` на устройстве показывал версию Авроры
+(`PhotoCraft 0.23.1-7 (Aurora)`).
 
 Переменные окружения:
 
@@ -104,6 +116,7 @@ GUI-пакета её нужно разделить на `--define "aurora_versi
 | `AURORA_VALIDATE=1` | | `rpm-validator -p regular` по собранному RPM |
 | `AURORA_RPM_CHROOT` | путь к корню Aurora x86_64 | chroot-сборка RPM (для `build-gui.sh` по умолчанию `$HOME/AuroraPlatformSDK/targets/AuroraOS-5.2.1.110-base-x86_64`) |
 | `AURORA_PSDK` | путь к `aurora_psdk` | инструменты `rpmsign-external`/`rpm-validator` и их `LD_LIBRARY_PATH`/`OPENSSL_ENGINES` |
+| `AURORACRAFT_DIR` | путь к checkout SDK | где искать общие скрипты и шаблоны (по умолчанию `../auroracraft`) |
 
 Пример полного цикла:
 
@@ -132,19 +145,21 @@ AURORA_CERT="$HOME/AuroraProject/sign/lifteo-csr-cert.pem" \
   ./build-gui.sh aarch64
 ```
 
-Что именно делает скрипт (не менять по памяти — это зафиксированный процесс):
+Что именно делает общий скрипт по `photocraft-aurora.conf` (не менять по памяти — это
+зафиксированный процесс):
 
-1. Берёт `PHOTOCRAFT_OVERRIDE_VERSION` из `packaging/aurora/version.sh` (сейчас `0.23.1-7`).
+1. Берёт полную версию из `packaging/aurora/version.sh` (сейчас `0.23.1-7`) и передаёт её в
+   `PHOTOCRAFT_OVERRIDE_VERSION`.
 2. Запускает `cross build -p photocraft-aurora --release --target <target> --locked` с
    `CROSS_CONFIG=packaging/aurora/cross-<arch>.toml` и **явным** линкером в окружении
    (`CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER=arm-linux-gnueabihf-gcc-12` или
    `CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc-12`): значения `ENV`
    внутри cross-образа сами по себе не доходят до rustc.
-3. Собирает RPM внутри `AURORA_RPM_CHROOT` (по умолчанию
+3. Собирает RPM внутри `AURORA_RPM_CHROOT` (по умолчанию из конфига —
    `$HOME/AuroraPlatformSDK/targets/AuroraOS-5.2.1.110-base-x86_64`) через Aurora `rpmbuild` 4.16:
    `--target <arch> --define 'vendor %{nil}' --define aurora_version <...> --define aurora_release <...>`.
-   В staging копируется `photocraft-aurora` как `photocraft-aurora`, а в `_sourcedir` chroot —
-   весь `packaging/aurora/rpm/` (`.desktop`, иконки, `manifest.json`).
+   В staging копируется `photocraft-aurora` под именем пакета, отрендеренные `.desktop` и иконки;
+   из общего шаблона рендерится spec.
 4. Кладёт результат в `packaging/aurora/build/ru.lifeteo.photocraft-<version>-<release>.<arch>.rpm`.
 5. Если `AURORA_SIGN=1` — подписывает `rpmsign-external sign --force --key "$AURORA_KEY" --cert
    "$AURORA_CERT"` с окружением SDK (`LD_LIBRARY_PATH`, `OPENSSL_ENGINES`); ключ может запросить
@@ -162,21 +177,16 @@ AURORA_CERT="$HOME/AuroraProject/sign/lifteo-csr-cert.pem" \
 `Dockerfile.armv7hl` в этом каталоге — отдельная, ещё не приведённая к рабочему состоянию ветка
 для стандартного `Cross.toml` (см. «Ограничения»).
 
-Проверка пакета перед установкой:
+Проверка пакета перед установкой (общий SDK-скрипт):
 
 ```sh
-sdk="$HOME/AuroraPlatformSDK/sdks/aurora_psdk"
 rpm=packaging/aurora/build/ru.lifeteo.photocraft-0.23.1-7.aarch64.rpm
-env LD_LIBRARY_PATH="$sdk/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
-    OPENSSL_ENGINES="$sdk/usr/lib/engines-1.1" \
-  "$sdk/usr/bin/rpmsign-external" dump "$rpm"
-env LD_LIBRARY_PATH="$sdk/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
-    OPENSSL_ENGINES="$sdk/usr/lib/engines-1.1" \
-  "$sdk/usr/bin/rpmsign-external" verify --root-cert "$sdk/etc/keys/packages/ca.pem" "$rpm"
-env LD_LIBRARY_PATH="$sdk/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
-    OPENSSL_ENGINES="$sdk/usr/lib/engines-1.1" \
-  "$sdk/usr/bin/rpm-validator" -p regular "$rpm"
+AURORACRAFT_DIR=../auroracraft ../auroracraft/scripts/validate-rpm.sh "$rpm"
 ```
+
+Он запускает те же три команды: `rpmsign-external dump`, `rpmsign-external verify --root-cert
+"$sdk/etc/keys/packages/ca.pem"` и `rpm-validator -p regular` с окружением SDK
+(`LD_LIBRARY_PATH`, `OPENSSL_ENGINES`).
 
 Установка и проверка на подключённом устройстве через `audb` (`target` берите из
 `audb --json device list`, например `mvk`):
@@ -200,23 +210,20 @@ audb -d "$target" shell 'ps -o pid,rss,comm,args | grep ru.lifeteo.photocraft | 
 переданным RPM). После установки закройте ранее запущенный PhotoCraft и запускайте заново:
 старый процесс продолжает работать со старым бинарником.
 
-### Сборка без build.sh
+### Упаковка уже собранного бинарника
+
+`build-aurora.sh --binary <path> --preview` пропускает `cross`, но выполняет staging, рендер
+spec/desktop и host rpmbuild (удобно для проверки конфига и шаблонов):
 
 ```sh
-cd packaging/aurora
-mkdir -p build/stage build/rpmbuild/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
-install -Dm755 ../../target/armv7-unknown-linux-gnueabihf/release/photocraft-cli \
-  build/stage/photocraft-cli
-AURORA_STAGE="$PWD/build/stage" rpmbuild -bb rpm/ru.lifeteo.photocraft-cli.spec \
-  --define "_topdir $PWD/build/rpmbuild" \
-  --define "_sourcedir $PWD/rpm" \
-  --define "aurora_version 0.23.1" \
-  --define "aurora_release 2" \
-  --target armv7hl
+../auroracraft/scripts/build-aurora.sh \
+  --config packaging/aurora/photocraft-cli.conf \
+  --binary target/armv7-unknown-linux-gnueabihf/release/photocraft-cli \
+  --preview armv7hl
 ```
 
-Без `AURORA_STAGE` спека ищет бинарник в `_sourcedir`. Файл-заглушку вместо настоящего бинарника
-в репозиторий не кладите: для проверки спеки используйте временный каталог в `/tmp`.
+RPM-spec больше не лежит в продукте; при необходимости его можно отрендерить тем же SDK-скриптом,
+не подменяя настоящий бинарник заглушкой в репозитории.
 
 ### Замечание про rpmbuild и `chroot`
 
@@ -360,14 +367,15 @@ APM ставит приложение в `/opt/app/ru.lifeteo.photocraft-cli/<re
 
 - `manifest.json` с `minOSVersion` понимает только Aurora 5.2+. На 5.1 корневой `/manifest.json`
   валидатор отвергает, и установка ломается.
-- Поэтому по умолчанию манифест не ставится: в обеих спеках строки для него закомментированы, а
+- Поэтому по умолчанию манифест не ставится: в обоих конфигах `AURORA_INCLUDE_MANIFEST=0`, а
   `rpm/manifest.json` — образец для сборки под магазин на 5.2+:
 
   ```json
   { "minOSVersion": "5.2" }
   ```
 
-  Для ветки магазина раскомментируйте `install`/`%files` в спеке.
+  Для ветки магазина выставьте `AURORA_INCLUDE_MANIFEST=1` в нужном `*.conf`: SDK добавит
+  `install`/`%files` манифеста в отрендеренный spec.
 - Для 5.1 пакет собирается без манифеста; отсутствие манифеста установку не ломает.
 - Vulkan на 5.1 недоступен (ICD нет), рендер GUI — только GLES через hybris; для CLI это неважно.
 - На Aurora 5.2.1 (aarch64, Mali-G610) Vulkan тоже нет, а EGL 1.4 объявляет

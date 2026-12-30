@@ -1,42 +1,18 @@
 #!/usr/bin/env bash
 # Print the Aurora package version: <workspace version>-<Aurora release>.
 #
-# The base version comes from [workspace.package] in the root Cargo.toml; the
-# Aurora release number from packaging/aurora/RELEASE and becomes the RPM
-# Release field. AURORA_RELEASE overrides the release number, AURORA_VERSION
-# overrides the complete version (for local or backport builds).
+# Thin wrapper around auroracraft/scripts/aurora-version.sh. The base version
+# comes from [workspace.package] in the root Cargo.toml; the Aurora release
+# number from packaging/aurora/RELEASE. AURORA_RELEASE overrides the release,
+# AURORA_VERSION overrides the complete version. Set AURORACRAFT_DIR if the SDK
+# checkout is not the sibling ../auroracraft.
 set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd -- "$script_dir/../.." && pwd)"
+sdk_dir="${AURORACRAFT_DIR:-$repo_root/../auroracraft}"
 
-die() {
-    printf 'error: %s\n' "$*" >&2
-    exit 1
-}
+[[ -x "$sdk_dir/scripts/aurora-version.sh" ]] ||
+    { printf 'error: auroracraft SDK not found at %s (set AURORACRAFT_DIR)\n' "$sdk_dir" >&2; exit 1; }
 
-if [[ -n "${AURORA_VERSION:-}" ]]; then
-    version="$AURORA_VERSION"
-else
-    base="$(awk '
-        /^\[workspace\.package\]/ { in_section = 1; next }
-        /^\[/ { in_section = 0 }
-        in_section && /^version = "/ {
-            gsub(/^version = "|"$/, "")
-            print
-            exit
-        }
-    ' "$repo_root/Cargo.toml")"
-    [[ "$base" =~ ^[0-9]+(\.[0-9]+)+$ ]] || die "cannot read a numeric workspace version (got '$base')"
-
-    if [[ -n "${AURORA_RELEASE:-}" ]]; then
-        release="$AURORA_RELEASE"
-    else
-        release="$(tr -d '[:space:]' < "$script_dir/RELEASE")"
-    fi
-    [[ "$release" =~ ^[1-9][0-9]*$ ]] || die "Aurora release must be a positive integer (got '$release')"
-    version="$base-$release"
-fi
-
-[[ "$version" =~ ^[0-9]+(\.[0-9]+)+-[1-9][0-9]*$ ]] || die "cannot read a numeric Aurora version (got '$version')"
-printf '%s\n' "$version"
+exec "$sdk_dir/scripts/aurora-version.sh" --config "$script_dir/photocraft-aurora.conf" "$@"

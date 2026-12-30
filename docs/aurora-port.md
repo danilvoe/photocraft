@@ -68,16 +68,19 @@ apps/photocraft-aurora/        L6, новый крейт
   # крейт `aurora-platform`: обнаружение Авроры, пути /srv/shared/$Org/$App/{data,cache} и XDG-фолбэк,
   # stderr-лог (<PRODUCT>_LOG), preflight библиотек; в продукт не копируются.
   # запланированные сервисы (ещё не реализованы): files/clipboard/open_uri/intents/theme
+  # общий packaging pipeline — в SDK `auroracraft` (scripts/build-aurora.sh, aurora-version.sh,
+  # validate-rpm.sh и packaging/templates/*.in): spec и desktop рендерятся из шаблонов, не копируются.
 
 packaging/aurora/
-  build.sh                     CLI: cross-сборка armv7hl/aarch64/x86_64 + rpmbuild + подпись
-  build-gui.sh                 GUI: точный cross -> rpmbuild в chroot -> подпись/валидатор
+  build.sh                     CLI: тонкая обёртка над SDK build-aurora.sh (armv7hl/aarch64/x86_64)
+  build-gui.sh                 GUI: тонкая обёртка над SDK build-aurora.sh (chroot-сборка по умолчанию)
+  version.sh                   обёртка над SDK aurora-version.sh
+  photocraft-cli.conf          конфиг пакета CLI: id, Cargo-пакет, desktop, иконки
+  photocraft-aurora.conf       конфиг пакета GUI: id, Cargo-пакет, desktop, иконки, chroot
   cross-armv7hl.toml, cross-aarch64.toml  CROSS_CONFIG GUI (образы + линкеры)
   Dockerfile.armv7hl           Ubuntu 22.04, GCC 12, armhf cross toolchain
   Dockerfile.aarch64           Ubuntu 22.04, GCC 12, aarch64 cross toolchain
   .cargo/config.toml           линкер arm-linux-gnueabihf-gcc-12, --build-id, --export-dynamic
-  rpm/<id>.spec                единственный ELF в /usr/bin + desktop + иконки
-  rpm/<id>.desktop             Permissions, OrganizationName/ApplicationName, Orientation
   rpm/icons/{86x86,108x108,128x128,172x172}/
   rpm/manifest.json            только для сборки под магазин (см. риск R5)
 ```
