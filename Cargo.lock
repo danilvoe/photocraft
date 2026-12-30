@@ -537,7 +537,7 @@ dependencies = [
 [[package]]
 name = "aurora-platform"
 version = "0.1.0"
-source = "git+https://gitflic.ru/project/lifeteo/auroracraft.git?rev=dc78b631698166da0e60ead1c9804811f6f3312c#dc78b631698166da0e60ead1c9804811f6f3312c"
+source = "git+https://gitflic.ru/project/lifeteo/auroracraft.git?rev=46dbf07355b180254a5ce6a0d027bb408a3903d2#46dbf07355b180254a5ce6a0d027bb408a3903d2"
 dependencies = [
  "log",
 ]

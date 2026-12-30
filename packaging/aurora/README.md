@@ -3,9 +3,9 @@
 Каталог содержит кросс-сборку headless CLI и GUI-пакета под `armv7hl` (Aurora 5.1.6, 32-битный
 userspace) и `aarch64` (64-битные устройства), а также RPM-упаковку.
 
-Статус после выноса packaging pipeline в SDK (2026-12-30): `cross`-сборка GUI `armv7hl` и
-host preview RPM для CLI/GUI через обёртки проверены; полный chroot-цикл, подпись, валидатор и
-установка на устройство через новые обёртки ещё не перепроверялись.
+Статус после выноса packaging pipeline в SDK (2026-12-30): `cross`-сборка GUI `armv7hl`/`aarch64`
+и chroot-сборка RPM `0.23.1-8` через новые обёртки проверены; подпись, валидатор и установка на
+устройство для `0.23.1-8` ещё не выполнялись.
 
 Целевые платформы:
 
@@ -92,7 +92,7 @@ cd packaging/aurora
 
 1. версия пакета Авроры — это `<версия workspace>-<номер релиза Авроры>` (RPM `Version` и
    `Release`): база читается из `[workspace.package]` в корневом `Cargo.toml`, номер релиза — из
-   `packaging/aurora/RELEASE` (сейчас `7` → `0.23.1-7`). Номер релиза увеличивается на каждый
+   `packaging/aurora/RELEASE` (сейчас `8` → `0.23.1-8`). Номер релиза увеличивается на каждый
    выпуск пакета для Авроры; `AURORA_RELEASE=N` переопределяет его, `AURORA_VERSION=...` задаёт
    полную версию (`<версия>-<релиз>`) явно;
 2. `cross build -p photocraft-cli --release --target <target> --no-default-features` с
@@ -111,21 +111,21 @@ cd packaging/aurora
 Результат для версии 0.23.1 с релизом Авроры 7:
 
 ```
-packaging/aurora/build/ru.lifeteo.photocraft-cli-0.23.1-7.armv7hl.rpm
+packaging/aurora/build/ru.lifeteo.photocraft-cli-0.23.1-8.armv7hl.rpm
 ```
 
 Полную версию пакета `<версия>-<релиз>` печатает `packaging/aurora/version.sh` (обёртка над
 `auroracraft/scripts/aurora-version.sh`); SDK-скрипт сам делит её на `--define "aurora_version
 <версия>"` и `--define "aurora_release <релиз>"`, а в `PHOTOCRAFT_OVERRIDE_VERSION` передаёт
 целиком, чтобы `--version` на устройстве показывал версию Авроры
-(`PhotoCraft 0.23.1-7 (Aurora)`).
+(`PhotoCraft 0.23.1-8 (Aurora)`).
 
 Переменные окружения:
 
 | Переменная | Значение | Действие |
 |---|---|---|
-| `AURORA_RELEASE` | `7` | переопределить номер релиза Авроры из `packaging/aurora/RELEASE` |
-| `AURORA_VERSION` | `0.23.1-7` | переопределить полную версию Авроры `<версия>-<релиз>` (для локальных/backport-сборок) |
+| `AURORA_RELEASE` | `8` | переопределить номер релиза Авроры из `packaging/aurora/RELEASE` |
+| `AURORA_VERSION` | `0.23.1-8` | переопределить полную версию Авроры `<версия>-<релиз>` (для локальных/backport-сборок) |
 | `AURORA_GPU=1` | | включить feature `gpu` (по умолчанию default-фичи выключены) |
 | `AURORA_HEIF=1` | | включить `heif` (HEIC/HEIF) |
 | `AURORA_SIGN=1` | | подписать RPM; нужны `AURORA_KEY` и `AURORA_CERT` |
@@ -167,7 +167,7 @@ AURORA_CERT="$HOME/AuroraProject/sign/lifteo-csr-cert.pem" \
 Что именно делает общий скрипт по `photocraft-aurora.conf` (не менять по памяти — это
 зафиксированный процесс):
 
-1. Берёт полную версию из `packaging/aurora/version.sh` (сейчас `0.23.1-7`) и передаёт её в
+1. Берёт полную версию из `packaging/aurora/version.sh` (сейчас `0.23.1-8`) и передаёт её в
    `PHOTOCRAFT_OVERRIDE_VERSION`.
 2. Запускает `cross build -p photocraft-aurora --release --target <target> --locked` с
    `CROSS_CONFIG=packaging/aurora/cross-<arch>.toml` и **явным** линкером в окружении
@@ -199,7 +199,7 @@ AURORA_CERT="$HOME/AuroraProject/sign/lifteo-csr-cert.pem" \
 Проверка пакета перед установкой (общий SDK-скрипт):
 
 ```sh
-rpm=packaging/aurora/build/ru.lifeteo.photocraft-0.23.1-7.aarch64.rpm
+rpm=packaging/aurora/build/ru.lifeteo.photocraft-0.23.1-8.aarch64.rpm
 AURORACRAFT_DIR=../auroracraft ../auroracraft/scripts/validate-rpm.sh "$rpm"
 ```
 
@@ -212,7 +212,7 @@ AURORACRAFT_DIR=../auroracraft ../auroracraft/scripts/validate-rpm.sh "$rpm"
 
 ```sh
 target=mvk
-rpm=packaging/aurora/build/ru.lifeteo.photocraft-0.23.1-7.armv7hl.rpm
+rpm=packaging/aurora/build/ru.lifeteo.photocraft-0.23.1-8.armv7hl.rpm
 audb -d "$target" app stop ru.lifeteo.photocraft || true
 audb -d "$target" --json package install "$rpm"
 # package install может вернуть timeout, хотя APM уже установил пакет: проверьте состояние
@@ -365,7 +365,7 @@ rpm-validator -p regular build/*.rpm
 
 ```sh
 gdbus call --system --dest ru.omp.APM --object-path /ru/omp/APM \
-  --method ru.omp.APM.Install /home/defaultuser/Downloads/ru.lifeteo.photocraft-cli-0.23.1-7.armv7hl.rpm "{}"
+  --method ru.omp.APM.Install /home/defaultuser/Downloads/ru.lifeteo.photocraft-cli-0.23.1-8.armv7hl.rpm "{}"
 ```
 
 APM ставит приложение в `/opt/app/ru.lifeteo.photocraft-cli/<release>/`, переключает `current`
