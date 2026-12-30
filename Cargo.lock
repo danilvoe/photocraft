@@ -537,9 +537,19 @@ dependencies = [
 [[package]]
 name = "aurora-platform"
 version = "0.1.0"
-source = "git+https://gitflic.ru/project/lifeteo/auroracraft.git?rev=46dbf07355b180254a5ce6a0d027bb408a3903d2#46dbf07355b180254a5ce6a0d027bb408a3903d2"
+source = "git+https://gitflic.ru/project/lifeteo/auroracraft.git?rev=5ae9a3579ec4a992f6d1b251a546dfb304559e74#5ae9a3579ec4a992f6d1b251a546dfb304559e74"
 dependencies = [
  "log",
+]
+
+[[package]]
+name = "aurora-winit"
+version = "0.1.0"
+source = "git+https://gitflic.ru/project/lifeteo/auroracraft.git?rev=5ae9a3579ec4a992f6d1b251a546dfb304559e74#5ae9a3579ec4a992f6d1b251a546dfb304559e74"
+dependencies = [
+ "aurora-platform",
+ "log",
+ "winit",
 ]
 
 [[package]]
@@ -6666,6 +6676,7 @@ name = "photocraft-aurora"
 version = "0.23.1"
 dependencies = [
  "aurora-platform",
+ "aurora-winit",
  "craft",
  "eframe",
  "egui",
@@ -6674,7 +6685,6 @@ dependencies = [
  "photocraft-engine",
  "photocraft-io",
  "photocraft-ui-egui",
- "winit",
 ]
 
 [[package]]

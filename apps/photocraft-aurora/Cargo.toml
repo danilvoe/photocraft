@@ -16,6 +16,8 @@ path = "src/main.rs"
 [dependencies]
 # Shared Aurora SDK: OS detection, folders, logger and library preflight.
 aurora-platform = { workspace = true }
+# Shared Aurora window services: pinned winit fork with the Maliit keyboard bridge and its inset.
+aurora-winit = { workspace = true }
 # Platform services for the in-app file chooser and the persistent preferences store.
 craft = { workspace = true, features = ["ui", "dialogs", "settings"] }
 photocraft-doc = { workspace = true }
@@ -28,6 +30,3 @@ photocraft-ui-egui = { workspace = true }
 eframe = { workspace = true, features = ["wgpu", "wayland", "x11", "persistence", "clipboard"] }
 egui = { workspace = true }
 log = { workspace = true }
-# Aurora 5.1 has no `zwp_text_input_v3`; the on-screen keyboard is Maliit over D-Bus. The
-# feature only compiles the bridge in; it connects when a text field asks for IME.
-winit = { version = "=0.30.13", default-features = false, features = ["wayland-maliit"] }

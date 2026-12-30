@@ -311,8 +311,9 @@ GUI-бинарник экспортирует `main` (флаг линкера `-
 Окно открывается на устройстве через `wl_shell` и `qt_surface_extension` — порт в форке
 `danilvoe/winit`, ветка `aurora/m0-2` (`a250f92c`, `docs/aurora-winit-port.md` §11). Первый кадр
 требует патчей `wgpu-hal` 30.0.1 для Android-EGL на Wayland (§11.5–11.6, §11.8) и чтения
-float-текстур на Mali (§11.6); они закреплены в форке `danilvoe/wgpu`, а `apps/photocraft-aurora`
-включает фичу `winit/wayland-maliit`. Окно 1200×2000 с интерфейсом PhotoCraft видно, кадры идут; GPU-канвас и
+float-текстур на Mali (§11.6); они закреплены в форке `danilvoe/wgpu`, а `aurora-winit` из SDK
+`auroracraft` (rev из `Cargo.toml`) фиксирует форк `danilvoe/winit` и включает фичу
+`wayland-maliit`. Окно 1200×2000 с интерфейсом PhotoCraft видно, кадры идут; GPU-канвас и
 GPU-композитор работают на Mali и включены по умолчанию.
 
 Своя строка заголовка остаётся, но классических кнопок окна (свернуть, развернуть, закрыть) нет:
@@ -326,8 +327,9 @@ UI font size сохраняется. Размер шрифта масштаби�
 открывает один документ при старте: у иконки нет аргументов.
 File › Open и Save используют встроенный egui-выбор файлов (без портала и GTK), стартуя в
 `~/Pictures`; настройки сохраняются в data-каталоге приложения. `PHOTOCRAFT_CPU_CANVAS=1` возвращает
-CPU-канвас. Нижний отступ экранной клавиатуры Maliit приходит из winit (`ime_keyboard_inset`) и
-передаётся в `safe_area_insets` перед раскладкой кадра.
+CPU-канвас. Нижний отступ экранной клавиатуры Maliit приходит из winit (`ime_keyboard_inset`) через
+`aurora_winit::keyboard::KeyboardInset` (SDK `auroracraft`) и передаётся в `safe_area_insets` перед
+раскладкой кадра.
 
 `PHOTOCRAFT_LOG=error|warn|info|debug|trace` включает stderr-лог приложения и его зависимостей
 (`crates/aurora-platform/src/logging.rs` в SDK `auroracraft`, имя переменной передаёт PhotoCraft); без переменной лог выключен. Это единственный

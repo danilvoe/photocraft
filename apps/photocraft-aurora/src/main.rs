@@ -41,9 +41,6 @@ const WINDOW_SIZE: [f32; 2] = [1200.0, 2000.0];
 /// larger than any monitor.
 const MIN_WINDOW_SIZE: [f32; 2] = [760.0, 480.0];
 
-/// The last keyboard inset logged by the window service, so a per-frame read logs only changes.
-static LAST_KEYBOARD_INSET: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
-
 const USAGE: &str = "\
 Usage: photocraft [options]
 
@@ -134,16 +131,8 @@ fn run() -> Result<(), String> {
             // The Maliit keyboard overlays the window instead of resizing it; expose its bottom
             // inset so the app can keep panels and text fields above it.
             if let Some(window) = cc.winit_window().cloned() {
-                services.keyboard_inset = Some(Box::new(move || {
-                    use std::sync::atomic::Ordering;
-                    use winit::platform::wayland::WindowExtWayland as _;
-                    let inset = window.ime_keyboard_inset();
-                    let bits = inset.to_bits();
-                    if LAST_KEYBOARD_INSET.swap(bits, Ordering::Relaxed) != bits {
-                        log::info!("Maliit keyboard inset: {inset} pt");
-                    }
-                    inset
-                }));
+                let inset = aurora_winit::keyboard::KeyboardInset::new(window);
+                services.keyboard_inset = Some(Box::new(inset.callback()));
             }
             let mut app = PhotocraftApp::with_context(cc.egui_ctx.clone(), Session::new(), services);
             app.open_suite(&cc.egui_ctx);

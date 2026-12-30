@@ -67,6 +67,7 @@ apps/photocraft-aurora/        L6, новый крейт
   # общие платформенные сервисы — в SDK `auroracraft` (отдельный репозиторий, dependency по git rev),
   # крейт `aurora-platform`: обнаружение Авроры, пути /srv/shared/$Org/$App/{data,cache} и XDG-фолбэк,
   # stderr-лог (<PRODUCT>_LOG), preflight библиотек; в продукт не копируются.
+  # крейт `aurora-winit`: пин winit-форка с `wayland-maliit` и `KeyboardInset` (нижний отступ Maliit);
   # запланированные сервисы (ещё не реализованы): files/clipboard/open_uri/intents/theme
   # общий packaging pipeline — в SDK `auroracraft` (scripts/build-aurora.sh, aurora-version.sh,
   # validate-rpm.sh и packaging/templates/*.in): spec и desktop рендерятся из шаблонов, не копируются.
@@ -180,8 +181,9 @@ packaging/aurora/
 - [ ] M2-5. Клавиатура и мышь: Alt/Ctrl-аккорды, колесо, средняя кнопка, курсоры.
 - [ ] M2-6. Maliit: показать/скрыть по фокусу, перестроение Layout под клавиатуру, поведение без клавиатуры
       (внешняя клавиатура не должна вызывать экранную). **Частично:** мост winit публикует
-      `WindowExtWayland::ime_keyboard_inset`, `Services::keyboard_inset` в `apps/photocraft-aurora`
-      подставляет её в `RawInput::safe_area_insets` (нижний отступ) до раскладки кадра; есть тесты
+      `WindowExtWayland::ime_keyboard_inset`, `aurora_winit::keyboard::KeyboardInset` (SDK
+      `auroracraft`) через `Services::keyboard_inset` подставляет её в `RawInput::safe_area_insets`
+      (нижний отступ) до раскладки кадра; есть тесты
       `ui-egui` на публикацию и сброс отступа. На устройстве 2026-12-29 (пакет `0.23.1.2-1`)
       проверено: фокус в поле поиска → клавиатура Maliit и `Maliit keyboard inset: 520 pt`,
       потеря фокуса → `0 pt`. После `imInitiatedHide` нужен повторный показ по тапу; поведение с
