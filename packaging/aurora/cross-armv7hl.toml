@@ -1,0 +1,11 @@
+# Exact cross image configuration for the Aurora GUI build (see build-gui.sh).
+# This is a local image prepared on this workstation; packaging/aurora/README.md
+# lists the prerequisites and the complete build/package/sign process.
+[target.armv7-unknown-linux-gnueabihf]
+image = "photocraft-armv7-lld"
+
+[build.env]
+passthrough = [
+    "PHOTOCRAFT_OVERRIDE_VERSION",
+    "CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER",
+]

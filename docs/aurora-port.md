@@ -72,7 +72,9 @@ apps/photocraft-aurora/        L6, новый крейт
   src/platform/theme.rs        масштаб композитора, системный акцент (если доступен)
 
 packaging/aurora/
-  build.sh                     cross-сборка armv7hl/aarch64/x86_64 + rpmbuild + подпись
+  build.sh                     CLI: cross-сборка armv7hl/aarch64/x86_64 + rpmbuild + подпись
+  build-gui.sh                 GUI: точный cross -> rpmbuild в chroot -> подпись/валидатор
+  cross-armv7hl.toml, cross-aarch64.toml  CROSS_CONFIG GUI (образы + линкеры)
   Dockerfile.armv7hl           Ubuntu 22.04, GCC 12, armhf cross toolchain
   Dockerfile.aarch64           Ubuntu 22.04, GCC 12, aarch64 cross toolchain
   .cargo/config.toml           линкер arm-linux-gnueabihf-gcc-12, --build-id, --export-dynamic
@@ -289,13 +291,15 @@ dconf read /desktop/sailfish/silica/theme_pixel_ratio
 
 # 2. Кросс-сборка ARM (armv7hl — проверенный планшет, aarch64 — 64-битные устройства)
 cd packaging/aurora
-./build.sh armv7hl             # cross под armv7-unknown-linux-gnueabihf
-./build.sh aarch64             # cross под aarch64-unknown-linux-gnu (Aurora 5.2.1 проверена, §11.8)
+./build-gui.sh armv7hl         # GUI: cross под armv7-unknown-linux-gnueabihf
+./build-gui.sh aarch64         # GUI: cross под aarch64-unknown-linux-gnu (Aurora 5.2.1 проверена, §11.8)
 
-# 3. Пакет и подпись
-rpmsign-external sign -k "$HOME/AuroraProject/regular_key.pem" \
-  -c "$HOME/AuroraProject/regular_cert.pem" -p regular build/*.rpm
-rpm-validator -p regular build/*.rpm
+# 3. Пакет GUI и подпись (полный процесс — в packaging/aurora/README.md)
+AURORA_SIGN=1 AURORA_VALIDATE=1 \
+  AURORA_KEY="$HOME/AuroraProject/sign/key.pem" \
+  AURORA_CERT="$HOME/AuroraProject/sign/lifteo-csr-cert.pem" \
+  ./build-gui.sh armv7hl
+rpm-validator -p regular build/ru.lifeteo.photocraft-*.rpm
 
 # 4. Установка (Aurora 5.1+) и запуск
 gdbus call --system --dest ru.omp.APM --object-path /ru/omp/APM \

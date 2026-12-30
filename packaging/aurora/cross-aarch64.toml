@@ -1,0 +1,11 @@
+# Exact cross image configuration for the Aurora GUI build (see build-gui.sh).
+# This is a local image prepared on this workstation; packaging/aurora/README.md
+# lists the prerequisites and the complete build/package/sign process.
+[target.aarch64-unknown-linux-gnu]
+image = "cross-custom-aurora:aarch64-unknown-linux-gnu-29dfe"
+
+[build.env]
+passthrough = [
+    "PHOTOCRAFT_OVERRIDE_VERSION",
+    "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER",
+]

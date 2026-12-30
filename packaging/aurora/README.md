@@ -5,7 +5,7 @@ userspace) и `aarch64` (64-битные устройства), а также RP
 
 Целевые платформы:
 
-| Аргумент `build.sh` | Rust target | RPM arch | Назначение |
+| Аргумент `build.sh` / `build-gui.sh` | Rust target | RPM arch | Назначение |
 |---|---|---|---|
 | `armv7hl` (по умолчанию) | `armv7-unknown-linux-gnueabihf` | `armv7hl` | планшет MVK-T2101, Aurora 5.1.6 |
 | `aarch64` | `aarch64-unknown-linux-gnu` | `aarch64` | 64-битные устройства Aurora; на Aurora 5.2.1 (Mali-G610) GUI-пакет `0.23.1-7` исправляет запуск EGL 1.4 (`docs/aurora-winit-port.md` §11.8) |
@@ -16,7 +16,9 @@ userspace) и `aarch64` (64-битные устройства), а также RP
 ```
 packaging/aurora/
   README.md                              этот файл
-  build.sh                               cross build -> staging -> rpmbuild -> подпись/валидация
+  build.sh                               CLI: cross build -> staging -> rpmbuild -> подпись/валидация
+  build-gui.sh                           GUI (photocraft-aurora): точный процесс сборки и RPM
+  cross-armv7hl.toml, cross-aarch64.toml точные CROSS_CONFIG для GUI (локальные образы + линкеры)
   Dockerfile.armv7hl                     образ cross: Ubuntu 22.04 + GCC 12 armhf
   Dockerfile.aarch64                     образ cross: Ubuntu 22.04 + GCC 12 arm64
   rpm/ru.lifeteo.photocraft-cli.spec пакет CLI
@@ -45,8 +47,11 @@ packaging/aurora/
   Добавьте нужный каталог в `PATH`, либо вызывайте инструменты по полному пути.
 - ImageMagick (`magick`) — только чтобы перегенерировать иконки.
 
-Ключи и сертификаты подписи в репозиторий не кладутся: build.sh берёт пути из `AURORA_KEY` и
-`AURORA_CERT`.
+Ключи и сертификаты подписи в репозиторий не кладутся: скрипты берут пути из `AURORA_KEY` и
+`AURORA_CERT`. Для обновления установленного на устройстве пакета должен использоваться тот же
+сертификат, которым он был подписан (`lifteo.ru`, Regular); тестовый сертификат SDK
+`Noname developer` проходит `rpm-validator`, но APM отвергает им обновление с
+`BadPackageSignature`.
 
 ## Сборка
 
@@ -74,7 +79,7 @@ cd packaging/aurora
 6. RPM копируется в `build/`; после успешной сборки промежуточные `build/stage/` и `build/rpmbuild/`
    удаляются, при ошибке остаются для разбора.
 
-Результат для версии 0.23.1 с релизом Авроры 6:
+Результат для версии 0.23.1 с релизом Авроры 7:
 
 ```
 packaging/aurora/build/ru.lifeteo.photocraft-cli-0.23.1-7.armv7hl.rpm
@@ -97,14 +102,103 @@ GUI-пакета её нужно разделить на `--define "aurora_versi
 | `AURORA_KEY` | путь к PEM | ключ подписи, не коммитить |
 | `AURORA_CERT` | путь к PEM | сертификат подписи, не коммитить |
 | `AURORA_VALIDATE=1` | | `rpm-validator -p regular` по собранному RPM |
+| `AURORA_RPM_CHROOT` | путь к корню Aurora x86_64 | chroot-сборка RPM (для `build-gui.sh` по умолчанию `$HOME/AuroraPlatformSDK/targets/AuroraOS-5.2.1.110-base-x86_64`) |
+| `AURORA_PSDK` | путь к `aurora_psdk` | инструменты `rpmsign-external`/`rpm-validator` и их `LD_LIBRARY_PATH`/`OPENSSL_ENGINES` |
 
 Пример полного цикла:
 
 ```sh
-export AURORA_KEY="$HOME/AuroraProject/regular_key.pem"
-export AURORA_CERT="$HOME/AuroraProject/regular_cert.pem"
+export AURORA_KEY="$HOME/AuroraProject/sign/key.pem"
+export AURORA_CERT="$HOME/AuroraProject/sign/lifteo-csr-cert.pem"
 AURORA_GPU=1 AURORA_SIGN=1 AURORA_VALIDATE=1 ./build.sh armv7hl
 ```
+
+## GUI (`photocraft-aurora`): точный процесс
+
+GUI не собирается через `build.sh` (он собирает только CLI). Точный проверенный процесс — один
+скрипт `packaging/aurora/build-gui.sh`:
+
+```sh
+cd packaging/aurora
+
+# сборка и RPM без подписи
+./build-gui.sh armv7hl
+./build-gui.sh aarch64
+
+# полный цикл: сборка, RPM, подпись lifteo.ru, валидатор
+AURORA_SIGN=1 AURORA_VALIDATE=1 \
+AURORA_KEY="$HOME/AuroraProject/sign/key.pem" \
+AURORA_CERT="$HOME/AuroraProject/sign/lifteo-csr-cert.pem" \
+  ./build-gui.sh aarch64
+```
+
+Что именно делает скрипт (не менять по памяти — это зафиксированный процесс):
+
+1. Берёт `PHOTOCRAFT_OVERRIDE_VERSION` из `packaging/aurora/version.sh` (сейчас `0.23.1-7`).
+2. Запускает `cross build -p photocraft-aurora --release --target <target> --locked` с
+   `CROSS_CONFIG=packaging/aurora/cross-<arch>.toml` и **явным** линкером в окружении
+   (`CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER=arm-linux-gnueabihf-gcc-12` или
+   `CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc-12`): значения `ENV`
+   внутри cross-образа сами по себе не доходят до rustc.
+3. Собирает RPM внутри `AURORA_RPM_CHROOT` (по умолчанию
+   `$HOME/AuroraPlatformSDK/targets/AuroraOS-5.2.1.110-base-x86_64`) через Aurora `rpmbuild` 4.16:
+   `--target <arch> --define 'vendor %{nil}' --define aurora_version <...> --define aurora_release <...>`.
+   В staging копируется `photocraft-aurora` как `photocraft-aurora`, а в `_sourcedir` chroot —
+   весь `packaging/aurora/rpm/` (`.desktop`, иконки, `manifest.json`).
+4. Кладёт результат в `packaging/aurora/build/ru.lifeteo.photocraft-<version>-<release>.<arch>.rpm`.
+5. Если `AURORA_SIGN=1` — подписывает `rpmsign-external sign --force --key "$AURORA_KEY" --cert
+   "$AURORA_CERT"` с окружением SDK (`LD_LIBRARY_PATH`, `OPENSSL_ENGINES`); ключ может запросить
+   пароль в терминале или читается из `KEY_PASSPHRASE`. Если `AURORA_VALIDATE=1` — запускает
+   `rpm-validator -p regular`.
+
+Локальные cross-образы (обязательны для `build-gui.sh`; проверить `docker images`):
+
+| Арх | Образ в `cross-*.toml` |
+|---|---|
+| `aarch64` | `cross-custom-aurora:aarch64-unknown-linux-gnu-29dfe` |
+| `armv7hl` | `photocraft-armv7-lld` (ожидает `target/lldtool` в рабочем дереве) |
+
+Оба образа — Ubuntu 22.04 (glibc 2.35) с GCC 12 под нужный target. `Dockerfile.aarch64` и
+`Dockerfile.armv7hl` в этом каталоге — отдельная, ещё не приведённая к рабочему состоянию ветка
+для стандартного `Cross.toml` (см. «Ограничения»).
+
+Проверка пакета перед установкой:
+
+```sh
+sdk="$HOME/AuroraPlatformSDK/sdks/aurora_psdk"
+rpm=packaging/aurora/build/ru.lifeteo.photocraft-0.23.1-7.aarch64.rpm
+env LD_LIBRARY_PATH="$sdk/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+    OPENSSL_ENGINES="$sdk/usr/lib/engines-1.1" \
+  "$sdk/usr/bin/rpmsign-external" dump "$rpm"
+env LD_LIBRARY_PATH="$sdk/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+    OPENSSL_ENGINES="$sdk/usr/lib/engines-1.1" \
+  "$sdk/usr/bin/rpmsign-external" verify --root-cert "$sdk/etc/keys/packages/ca.pem" "$rpm"
+env LD_LIBRARY_PATH="$sdk/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+    OPENSSL_ENGINES="$sdk/usr/lib/engines-1.1" \
+  "$sdk/usr/bin/rpm-validator" -p regular "$rpm"
+```
+
+Установка и проверка на подключённом устройстве через `audb` (`target` берите из
+`audb --json device list`, например `mvk`):
+
+```sh
+target=mvk
+rpm=packaging/aurora/build/ru.lifeteo.photocraft-0.23.1-7.armv7hl.rpm
+audb -d "$target" app stop ru.lifeteo.photocraft || true
+audb -d "$target" --json package install "$rpm"
+# package install может вернуть timeout, хотя APM уже установил пакет: проверьте состояние
+audb -d "$target" shell gdbus call --system --dest ru.omp.APM --object-path /ru/omp/APM \
+  --method ru.omp.APM.GetPackage ru.lifeteo.photocraft
+sha256sum "$rpm"
+audb -d "$target" shell sha256sum /usr/bin/ru.lifeteo.photocraft
+audb -d "$target" --json app launch ru.lifeteo.photocraft
+audb -d "$target" shell 'ps -o pid,rss,comm,args | grep ru.lifeteo.photocraft | grep -v grep'
+```
+
+Если `package install` вернул `stagingRetained=true`, после подтверждения установленной версии
+удалите временный каталог из `stagingDirectory` на устройстве (сверив SHA-256 его `package.rpm` с
+переданным RPM). После установки закройте ранее запущенный PhotoCraft и запускайте заново:
+старый процесс продолжает работать со старым бинарником.
 
 ### Сборка без build.sh
 
@@ -136,8 +230,8 @@ AURORA_STAGE="$PWD/build/stage" rpmbuild -bb rpm/ru.lifeteo.photocraft-cli.spec 
 AURORA_RPM_CHROOT="$HOME/AuroraPlatformSDK/targets/AuroraOS-5.2.1.110-base-x86_64" \
 AURORA_PSDK="$HOME/AuroraPlatformSDK/sdks/aurora_psdk" \
 AURORA_SIGN=1 AURORA_VALIDATE=1 \
-AURORA_KEY="$HOME/AuroraProject/regular_key.pem" \
-AURORA_CERT="$HOME/AuroraProject/regular_cert.pem" \
+AURORA_KEY="$HOME/AuroraProject/sign/key.pem" \
+AURORA_CERT="$HOME/AuroraProject/sign/lifteo-csr-cert.pem" \
 ./build.sh armv7hl
 ```
 

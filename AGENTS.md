@@ -95,6 +95,7 @@ Conventions and paths:
 - Dev log: `log/devlog.md` (local, gitignored). `plan/` is an optional local notebook.
 - Screenshots of a PR's change go in the PR description. `docs/images/` holds only images a doc shows.
 - Aurora OS packaging and device checks live in `packaging/aurora/` (package ids `ru.lifeteo.photocraft` and `ru.lifeteo.photocraft-cli`); bump `packaging/aurora/RELEASE` for every Aurora package, `packaging/aurora/version.sh` prints `<workspace version>-<release>`, and `packaging/aurora/build/` is untracked.
+- Aurora GUI build and packaging: use `packaging/aurora/build-gui.sh armv7hl|aarch64`; it fixes the cross images/linker env (`packaging/aurora/cross-armv7hl.toml`, `cross-aarch64.toml`), builds `photocraft-aurora`, runs Aurora `rpmbuild` in `AURORA_RPM_CHROOT`, and signs with `AURORA_KEY`/`AURORA_CERT` (`--force`). Use the `lifteo.ru` certificate for device updates; the SDK test certificate fails APM with `BadPackageSignature`. Exact commands, signing, validation and `audb` install checks are in `packaging/aurora/README.md` — do not guess them.
 
 Docs: `docs/contributing.md` (repository guide, document list, picking work, adding a command), `docs/development.md`, `docs/architecture.md`, `docs/gaps.md`, `docs/aurora-port.md`, `docs/aurora-winit-port.md`, `packaging/aurora/README.md`.
 
