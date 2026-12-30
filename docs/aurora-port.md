@@ -512,7 +512,7 @@ MVK-T2101 (Aurora 5.1.6.110). Пакет `0.23.1-7` для `aarch64` прове�
 На TrustPhone T1 (Aurora 5.2.2.170, aarch64) `0.23.1-8` падал на старте окна с
 `create_window_surface: BadAttribute` (EGL отклонял `EGL_RENDER_BUFFER=EGL_BACK_BUFFER`). В
 `wgpu-hal` `bd3d36b` добавлен fallback без этого атрибута (см. `docs/aurora-winit-port.md` §11.9);
-`0.23.1-9` aarch64 подписан тестовым `Noname developer` (на T1 допустим), установлен через APM
+`0.23.1-10` aarch64 (тестовая подпись `Noname developer`, `rpm-validator -p regular` exit 0) установлен через APM на TrustPhone T1 и запущен: `--version` → `PhotoCraft 0.23.1-10 (Aurora)`, `--diagnostics` → `arch: aarch64 (64 bit)`, `library check: ok`; снимок экрана подтвердил главный экран PhotoCraft. `0.23.1-9` aarch64 подписан тестовым `Noname developer` (на T1 допустим), установлен через APM
 после удаления `0.23.1-8`, запущен и переживает повторный запуск: процесс жив (RSS 269–308 МБ,
 21 поток), `--diagnostics` подтвердил `arch: aarch64 (64 bit)`, `/srv/shared`, `library check: ok`.
 После установки `audb-agent` 0.4.2 снимок экрана подтвердил главный экран PhotoCraft (720×1600, rotation 0), а `tap` закрыл диалог обновления; `journalctl` по-прежнему недоступен без root SSH.
