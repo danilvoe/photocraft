@@ -70,11 +70,13 @@ apps/photocraft-aurora/        L6, новый крейт
   # запланированные сервисы (ещё не реализованы): files/clipboard/open_uri/intents/theme
   # общий packaging pipeline — в SDK `auroracraft` (scripts/build-aurora.sh, aurora-version.sh,
   # validate-rpm.sh и packaging/templates/*.in): spec и desktop рендерятся из шаблонов, не копируются.
+  # sdk-root.sh берёт SDK по тому же rev, что `aurora-platform` в Cargo.toml (env, сосед, кэш).
 
 packaging/aurora/
   build.sh                     CLI: тонкая обёртка над SDK build-aurora.sh (armv7hl/aarch64/x86_64)
   build-gui.sh                 GUI: тонкая обёртка над SDK build-aurora.sh (chroot-сборка по умолчанию)
   version.sh                   обёртка над SDK aurora-version.sh
+  sdk-root.sh                  поиск SDK по пину `aurora-platform` (AURORACRAFT_DIR, ../auroracraft, кэш)
   photocraft-cli.conf          конфиг пакета CLI: id, Cargo-пакет, desktop, иконки
   photocraft-aurora.conf       конфиг пакета GUI: id, Cargo-пакет, desktop, иконки, chroot
   cross-armv7hl.toml, cross-aarch64.toml  CROSS_CONFIG GUI (образы + линкеры)

@@ -7,8 +7,8 @@
 # identity, assets and default chroot live in packaging/aurora/photocraft-aurora.conf.
 # The cross images and linker settings are fixed in packaging/aurora/cross-*.toml
 # and the SDK script; see packaging/aurora/README.md for prerequisites, signing,
-# validation and device-install verification. Set AURORACRAFT_DIR if the SDK
-# checkout is not the sibling ../auroracraft.
+# validation and device-install verification. The SDK checkout is resolved by
+# sdk-root.sh (Cargo.toml rev pin, sibling checkout or cache).
 #
 # Environment:
 #   AURORA_RELEASE=...  override the Aurora release number from packaging/aurora/RELEASE
@@ -20,12 +20,10 @@
 #   AURORA_KEY=...      signing key (PEM), never committed
 #   AURORA_CERT=...     signing certificate (PEM), never committed
 #   AURORA_VALIDATE=1   run rpm-validator -p regular on the RPM
-#   AURORACRAFT_DIR=... auroracraft SDK checkout (default ../auroracraft)
+#   AURORACRAFT_DIR=... local auroracraft SDK checkout override (default: pinned rev)
 set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-repo_root="$(cd -- "$script_dir/../.." && pwd)"
-sdk_dir="${AURORACRAFT_DIR:-$repo_root/../auroracraft}"
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
     cat <<'EOF'
@@ -43,14 +41,13 @@ Environment:
   AURORA_KEY          signing key (PEM), never committed
   AURORA_CERT         signing certificate (PEM), never committed
   AURORA_VALIDATE=1   run rpm-validator -p regular
-  AURORACRAFT_DIR     auroracraft SDK checkout (default ../auroracraft)
+  AURORACRAFT_DIR     local auroracraft SDK checkout override (default: pinned rev)
 
 Output: packaging/aurora/build/ru.lifeteo.photocraft-<version>-<release>.<arch>.rpm
 EOF
     exit 0
 fi
 
-[[ -x "$sdk_dir/scripts/build-aurora.sh" ]] ||
-    { printf 'error: auroracraft SDK not found at %s (set AURORACRAFT_DIR)\n' "$sdk_dir" >&2; exit 1; }
+sdk_dir="$("$script_dir/sdk-root.sh")"
 
 exec "$sdk_dir/scripts/build-aurora.sh" --config "$script_dir/photocraft-aurora.conf" "$@"

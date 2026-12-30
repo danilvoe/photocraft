@@ -3,6 +3,10 @@
 Каталог содержит кросс-сборку headless CLI и GUI-пакета под `armv7hl` (Aurora 5.1.6, 32-битный
 userspace) и `aarch64` (64-битные устройства), а также RPM-упаковку.
 
+Статус после выноса packaging pipeline в SDK (2026-12-30): `cross`-сборка GUI `armv7hl` и
+host preview RPM для CLI/GUI через обёртки проверены; полный chroot-цикл, подпись, валидатор и
+установка на устройство через новые обёртки ещё не перепроверялись.
+
 Целевые платформы:
 
 | Аргумент `build.sh` / `build-gui.sh` | Rust target | RPM arch | Назначение |
@@ -19,6 +23,7 @@ packaging/aurora/
   build.sh                               CLI: тонкая обёртка над SDK build-aurora.sh
   build-gui.sh                           GUI (photocraft-aurora): тонкая обёртка над SDK build-aurora.sh
   version.sh                             печать версии через SDK aurora-version.sh
+  sdk-root.sh                            найти SDK по пину из Cargo.toml (env, сосед, кэш)
   photocraft-cli.conf                    конфиг пакета CLI (id, Cargo-пакет, desktop, иконки)
   photocraft-aurora.conf                 конфиг пакета GUI (id, Cargo-пакет, desktop, иконки)
   cross-armv7hl.toml, cross-aarch64.toml точные CROSS_CONFIG для GUI (локальные образы + линкеры)
@@ -31,8 +36,20 @@ packaging/aurora/
 
 RPM-spec и `.desktop` в продукте не хранятся: их рендерит общий SDK `auroracraft`
 (`scripts/build-aurora.sh` + `packaging/templates/`). Контракт конфига и шаблонов —
-`auroracraft/packaging/README.md`. Общий pipeline живёт в соседнем checkout SDK; путь можно
-переопределить `AURORACRAFT_DIR`.
+`auroracraft/packaging/README.md`.
+
+Версия SDK одна для Rust-крейта и packaging: `sdk-root.sh` читает git URL и `rev` из
+`aurora-platform` в корневом `Cargo.toml` и находит checkout в таком порядке:
+
+1. `AURORACRAFT_DIR` — явный путь для локальной разработки SDK;
+2. соседний checkout `../auroracraft`, если в нём уже есть `scripts/build-aurora.sh`
+   (если его `HEAD` не совпадает с пином, печатается предупреждение);
+3. кэш `${XDG_CACHE_HOME:-~/.cache}/auroracraft/<rev>`: нужный commit один раз
+   подтягивается `git fetch --depth 1` из URL в `Cargo.toml`.
+
+Поэтому чистому checkout PhotoCraft не нужен вручную подготовленный соседний SDK, но пин
+`aurora-platform` должен указывать на commit SDK, в котором уже есть `scripts/` и
+`packaging/templates/`.
 
 `Cross.toml` в корне репозитория направляет `armv7-unknown-linux-gnueabihf` на
 `packaging/aurora/Dockerfile.armv7hl`, а `aarch64-unknown-linux-gnu` — на
@@ -52,9 +69,10 @@ RPM-spec и `.desktop` в продукте не хранятся: их ренд�
   - `$HOME/AuroraPlatformSDK/targets/AuroraOS-5.2.1.110-base-aarch64/usr/bin`
   Добавьте нужный каталог в `PATH`, либо вызывайте инструменты по полному пути.
 - ImageMagick (`magick`) — только чтобы перегенерировать иконки.
-- Checkout общего SDK `auroracraft` рядом с репозиторием (`../auroracraft`) или путь к нему в
-  `AURORACRAFT_DIR`: оттуда берутся `scripts/build-aurora.sh`, `scripts/aurora-version.sh`,
-  `scripts/validate-rpm.sh` и шаблоны spec/desktop.
+- Доступ к общему SDK `auroracraft` по пину из `Cargo.toml` (`aurora-platform` rev) и `git` для
+  первичной загрузки его в кэш; либо локальный checkout `../auroracraft` / путь в
+  `AURORACRAFT_DIR`. Оттуда берутся `scripts/build-aurora.sh`, `scripts/aurora-version.sh`,
+  `scripts/validate-rpm.sh` и шаблоны spec/desktop — см. «Состав каталога».
 
 Ключи и сертификаты подписи в репозиторий не кладутся: скрипты берут пути из `AURORA_KEY` и
 `AURORA_CERT`. Для обновления установленного на устройстве пакета должен использоваться тот же
@@ -116,7 +134,8 @@ packaging/aurora/build/ru.lifeteo.photocraft-cli-0.23.1-7.armv7hl.rpm
 | `AURORA_VALIDATE=1` | | `rpm-validator -p regular` по собранному RPM |
 | `AURORA_RPM_CHROOT` | путь к корню Aurora x86_64 | chroot-сборка RPM (для `build-gui.sh` по умолчанию `$HOME/AuroraPlatformSDK/targets/AuroraOS-5.2.1.110-base-x86_64`) |
 | `AURORA_PSDK` | путь к `aurora_psdk` | инструменты `rpmsign-external`/`rpm-validator` и их `LD_LIBRARY_PATH`/`OPENSSL_ENGINES` |
-| `AURORACRAFT_DIR` | путь к checkout SDK | где искать общие скрипты и шаблоны (по умолчанию `../auroracraft`) |
+| `AURORACRAFT_DIR` | путь к checkout SDK | явно задать SDK вместо пина из `Cargo.toml`/соседнего `../auroracraft` |
+| `AURORACRAFT_CACHE_DIR` | каталог кэша | где хранить скачанные по пину SDK (по умолчанию `${XDG_CACHE_HOME:-~/.cache}/auroracraft`) |
 
 Пример полного цикла:
 

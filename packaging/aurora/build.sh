@@ -4,8 +4,9 @@
 # Usage: ./build.sh [armv7hl|aarch64|x86_64]
 #
 # Thin product wrapper around auroracraft/scripts/build-aurora.sh; the package
-# identity and assets live in packaging/aurora/photocraft-cli.conf. Set
-# AURORACRAFT_DIR if the SDK checkout is not the sibling ../auroracraft.
+# identity and assets live in packaging/aurora/photocraft-cli.conf. The SDK
+# checkout is resolved by sdk-root.sh (Cargo.toml rev pin, sibling checkout or
+# cache).
 #
 # Environment:
 #   AURORA_RELEASE=...  override the Aurora release number from packaging/aurora/RELEASE
@@ -24,8 +25,6 @@
 set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-repo_root="$(cd -- "$script_dir/../.." && pwd)"
-sdk_dir="${AURORACRAFT_DIR:-$repo_root/../auroracraft}"
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
     cat <<'EOF'
@@ -47,15 +46,14 @@ Environment:
   AURORA_RPM_CHROOT  Aurora x86_64 target rootfs with rpm 4.16 (chroot build,
                      needed for a package the Aurora signer/validator accept)
   AURORA_PSDK      Platform SDK root (default $HOME/AuroraPlatformSDK/sdks/aurora_psdk)
-  AURORACRAFT_DIR  auroracraft SDK checkout (default ../auroracraft)
+  AURORACRAFT_DIR  local auroracraft SDK checkout override (default: pinned rev)
 
 Output: packaging/aurora/build/<package>-<version>-<release>.<arch>.rpm
 EOF
     exit 0
 fi
 
-[[ -x "$sdk_dir/scripts/build-aurora.sh" ]] ||
-    { printf 'error: auroracraft SDK not found at %s (set AURORACRAFT_DIR)\n' "$sdk_dir" >&2; exit 1; }
+sdk_dir="$("$script_dir/sdk-root.sh")"
 
 features=()
 if [[ "${AURORA_GPU:-0}" == "1" ]]; then
