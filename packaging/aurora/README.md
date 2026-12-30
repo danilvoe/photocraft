@@ -10,6 +10,9 @@ MVK-T2101; `0.23.1-8` aarch64 на TrustPhone T1 (Aurora 5.2.2.170) не отк�
 `0.23.1-9` aarch64 (подписан тестовым `Noname developer`) установлен и работает на T1;
 `audb-agent` 0.4.2 установлен через `setup-device`, снимок экрана подтвердил окно PhotoCraft
 (главный экран) и тап `Later` в диалоге обновления. Журналы через `journalctl` не снимались.
+`0.23.1-10` собран через `build-gui.sh` под `armv7hl` и `aarch64` (cross + chroot), но без
+подписи: зашифрованный ключ `lifteo.ru` требует passphrase; валидатор и устройство для него ещё не
+проверялись.
 
 Целевые платформы:
 
@@ -96,7 +99,7 @@ cd packaging/aurora
 
 1. версия пакета Авроры — это `<версия workspace>-<номер релиза Авроры>` (RPM `Version` и
    `Release`): база читается из `[workspace.package]` в корневом `Cargo.toml`, номер релиза — из
-   `packaging/aurora/RELEASE` (сейчас `9` → `0.23.1-9`). Номер релиза увеличивается на каждый
+   `packaging/aurora/RELEASE` (сейчас `10` → `0.23.1-10`). Номер релиза увеличивается на каждый
    выпуск пакета для Авроры; `AURORA_RELEASE=N` переопределяет его, `AURORA_VERSION=...` задаёт
    полную версию (`<версия>-<релиз>`) явно;
 2. `cross build -p photocraft-cli --release --target <target> --no-default-features` с
@@ -115,21 +118,21 @@ cd packaging/aurora
 Результат для версии 0.23.1 с релизом Авроры 7:
 
 ```
-packaging/aurora/build/ru.lifeteo.photocraft-cli-0.23.1-9.armv7hl.rpm
+packaging/aurora/build/ru.lifeteo.photocraft-cli-0.23.1-10.armv7hl.rpm
 ```
 
 Полную версию пакета `<версия>-<релиз>` печатает `packaging/aurora/version.sh` (обёртка над
 `auroracraft/scripts/aurora-version.sh`); SDK-скрипт сам делит её на `--define "aurora_version
 <версия>"` и `--define "aurora_release <релиз>"`, а в `PHOTOCRAFT_OVERRIDE_VERSION` передаёт
 целиком, чтобы `--version` на устройстве показывал версию Авроры
-(`PhotoCraft 0.23.1-9 (Aurora)`).
+(`PhotoCraft 0.23.1-10 (Aurora)`).
 
 Переменные окружения:
 
 | Переменная | Значение | Действие |
 |---|---|---|
-| `AURORA_RELEASE` | `9` | переопределить номер релиза Авроры из `packaging/aurora/RELEASE` |
-| `AURORA_VERSION` | `0.23.1-9` | переопределить полную версию Авроры `<версия>-<релиз>` (для локальных/backport-сборок) |
+| `AURORA_RELEASE` | `10` | переопределить номер релиза Авроры из `packaging/aurora/RELEASE` |
+| `AURORA_VERSION` | `0.23.1-10` | переопределить полную версию Авроры `<версия>-<релиз>` (для локальных/backport-сборок) |
 | `AURORA_GPU=1` | | включить feature `gpu` (по умолчанию default-фичи выключены) |
 | `AURORA_HEIF=1` | | включить `heif` (HEIC/HEIF) |
 | `AURORA_SIGN=1` | | подписать RPM; нужны `AURORA_KEY` и `AURORA_CERT` |
@@ -171,7 +174,7 @@ AURORA_CERT="$HOME/AuroraProject/sign/lifteo-csr-cert.pem" \
 Что именно делает общий скрипт по `photocraft-aurora.conf` (не менять по памяти — это
 зафиксированный процесс):
 
-1. Берёт полную версию из `packaging/aurora/version.sh` (сейчас `0.23.1-9`) и передаёт её в
+1. Берёт полную версию из `packaging/aurora/version.sh` (сейчас `0.23.1-10`) и передаёт её в
    `PHOTOCRAFT_OVERRIDE_VERSION`.
 2. Запускает `cross build -p photocraft-aurora --release --target <target> --locked` с
    `CROSS_CONFIG=packaging/aurora/cross-<arch>.toml` и **явным** линкером в окружении
@@ -203,7 +206,7 @@ AURORA_CERT="$HOME/AuroraProject/sign/lifteo-csr-cert.pem" \
 Проверка пакета перед установкой (общий SDK-скрипт):
 
 ```sh
-rpm=packaging/aurora/build/ru.lifeteo.photocraft-0.23.1-9.aarch64.rpm
+rpm=packaging/aurora/build/ru.lifeteo.photocraft-0.23.1-10.aarch64.rpm
 AURORACRAFT_DIR=../auroracraft ../auroracraft/scripts/validate-rpm.sh "$rpm"
 ```
 
@@ -216,7 +219,7 @@ AURORACRAFT_DIR=../auroracraft ../auroracraft/scripts/validate-rpm.sh "$rpm"
 
 ```sh
 target=mvk
-rpm=packaging/aurora/build/ru.lifeteo.photocraft-0.23.1-9.armv7hl.rpm
+rpm=packaging/aurora/build/ru.lifeteo.photocraft-0.23.1-10.armv7hl.rpm
 audb -d "$target" app stop ru.lifeteo.photocraft || true
 audb -d "$target" --json package install "$rpm"
 # package install может вернуть timeout, хотя APM уже установил пакет: проверьте состояние
@@ -372,7 +375,7 @@ rpm-validator -p regular build/*.rpm
 
 ```sh
 gdbus call --system --dest ru.omp.APM --object-path /ru/omp/APM \
-  --method ru.omp.APM.Install /home/defaultuser/Downloads/ru.lifeteo.photocraft-cli-0.23.1-9.armv7hl.rpm "{}"
+  --method ru.omp.APM.Install /home/defaultuser/Downloads/ru.lifeteo.photocraft-cli-0.23.1-10.armv7hl.rpm "{}"
 ```
 
 APM ставит приложение в `/opt/app/ru.lifeteo.photocraft-cli/<release>/`, переключает `current`
@@ -460,6 +463,7 @@ done
 | GUI RPM `0.23.1-8` armv7hl (2026-12-30) | сборка через SDK-обёртки `build-gui.sh`/chroot; подписан lifteo.ru (regular, Key ID `680aef80…d2324a`), `rpmsign-external verify` — успешно, `rpm-validator -p regular` — exit 0 (1 warning `[rpath]`), SHA-256 `3040b73bf7dc87c7d8ccc8609bc1a6e5db988a6f34037400c1fabfd154403f0d`; установлен через APM как `/opt/app/ru.lifeteo.photocraft/0.23.1-8`, SHA-256 `/usr/bin/ru.lifeteo.photocraft` `54e237d1…176b246e9` совпал; на MVK-T2101 (Aurora 5.1.6.110) `--version` → `PhotoCraft 0.23.1-8 (Aurora)`, `--diagnostics` подтвердил `arch: arm (32 bit)`, `/srv/shared` paths, `library check: ok`; запуск с иконки/APM и повторный запуск после остановки — процесс жив (RSS 271–278 МБ, 18 потоков), пакет и приложение оставлены установленным/запущенным. Визуальный снимок экрана и журналы не сняты: `audb-agent`/root SSH не настроены |
 | GUI RPM `0.23.1-8` aarch64 (2026-12-30) | подписан lifteo.ru (regular), `rpmsign-external verify` — успешно, `rpm-validator -p regular` — exit 0 (1 warning `[rpath]`), SHA-256 `cbd7b9b5…cc0b43b4`; установлен на TrustPhone T1 (Aurora 5.2.2.170, aarch64), но запуск падает: `create_window_surface: BadAttribute` → `Invalid surface` (EGL отклоняет `EGL_RENDER_BUFFER=EGL_BACK_BUFFER`); исправлено в `wgpu-hal` `bd3d36b` (§11.9), проверка продолжена пакетом `0.23.1-9` |
 | GUI RPM `0.23.1-9` aarch64 (2026-12-30) | сборка через SDK-обёртки; подписан тестовым `Noname developer` (anonymous regular, Key ID `1d8521d0…4b61e10`, на T1 допустим), `rpmsign-external verify` — успешно, `rpm-validator -p regular` — exit 0 (1 warning `[rpath]`), SHA-256 подписанного RPM `94d7acbc1e9624e763291bd53d583a7e00e947180add7ff130aec2c03de1c2a5`; после удаления `0.23.1-8` (APM `DeveloperMismatch`) установлен через APM как `/opt/app/ru.lifeteo.photocraft/0.23.1-9`; SHA-256 `/usr/bin/ru.lifeteo.photocraft` `2a72961f90cf6ce5c3cbba77022cb0fec532f89953ee6e35ff78305185bafe93` совпал; `--version` → `PhotoCraft 0.23.1-9 (Aurora)`, `--diagnostics` → `arch: aarch64 (64 bit)`, `library check: ok`, `/srv/shared` paths; запуск через APM и повторный запуск после остановки — процесс жив (RSS 269–308 МБ, 21 поток), пакет и приложение оставлены установленным/запущенным. Установлен `audb-agent` 0.4.2 (capabilities: screenshot/tap/swipe/key/permissions ready; display 720×1600 rotation 0); снимок экрана подтвердил главный экран PhotoCraft, тап 357,890 снял диалог «Update available», повторный снимок показал Home. `journalctl` не снимался (root SSH не настроен). |
+| GUI RPM `0.23.1-10` armv7hl/aarch64 (2026-12-30) | собран через SDK-обёртки `build-gui.sh`/chroot; `armv7hl` 68 МиБ SHA-256 `32b44989d16dabb4a2d401716d68eb1ba3cd53532e31ba182e1f93775c5c152a`, `aarch64` 64 МиБ SHA-256 `82393b9c22c461cfbbb0db29fed4b5fbadf948da4578cf27b149ff1c4fdad1d7`; **не подписан** (passphrase ключа `lifteo.ru` недоступна), `rpm-validator`/устройство не проверялись |
 | UI Font Size на планшете (2026-12-29, `0.23.1-5` armv7hl) | масштабируются типографские роли craft и ширины кнопок диалогов; в New Document при Extra Large подписи `Close`/`Create` не обрезаны |
 | `photocraft --version` / `--diagnostics` на устройстве (2026-12-29) | `PhotoCraft 0.23.1.2 (Aurora)`, `arch: arm (32 bit)`, `Aurora OS: yes`, `library check: ok`, data folder `/srv/shared/ru.lifeteo/photocraft/data` |
 | Maliit + `ime_keyboard_inset` на устройстве (2026-12-29) | приложение открывает документ; фокус в поле поиска (кнопка Search) → `Maliit keyboard inset: 520 pt`, потеря фокуса → `0 pt`; пакет оставлен установленным |
