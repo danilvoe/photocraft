@@ -15,6 +15,9 @@ rust-version = "1.95"
 craft = { git = "https://github.com/storytold/craft-libs", rev = "18404f34565b4bd8a4d52dd9d955b772872438ca", default-features = false }
 craft-tracked = { git = "https://github.com/storytold/craft-libs", rev = "18404f34565b4bd8a4d52dd9d955b772872438ca" }
 craft-ui-macros = { git = "https://github.com/storytold/craft-libs", rev = "18404f34565b4bd8a4d52dd9d955b772872438ca" }
+# Shared Aurora SDK (auroracraft): platform facts and services, pinned by rev.
+# Local repository URL until the SDK is published; the rev is the SDK commit in use.
+aurora-platform = { git = "https://gitflic.ru/project/lifeteo/auroracraft.git", rev = "dc78b631698166da0e60ead1c9804811f6f3312c" }
 # internal
 photocraft-geom = { path = "crates/geom" }
 photocraft-color = { path = "crates/color" }

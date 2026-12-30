@@ -300,7 +300,7 @@ CPU-канвас. Нижний отступ экранной клавиатур�
 передаётся в `safe_area_insets` перед раскладкой кадра.
 
 `PHOTOCRAFT_LOG=error|warn|info|debug|trace` включает stderr-лог приложения и его зависимостей
-(`apps/photocraft-aurora/src/platform/logging.rs`); без переменной лог выключен. Это единственный
+(`crates/aurora-platform/src/logging.rs` в SDK `auroracraft`, имя переменной передаёт PhotoCraft); без переменной лог выключен. Это единственный
 способ прочитать причину сбоя запуска на устройстве, где нет журнала для SSH-сессии.
 
 ## `.desktop` и данные приложения

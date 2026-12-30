@@ -535,6 +535,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "aurora-platform"
+version = "0.1.0"
+source = "git+https://gitflic.ru/project/lifeteo/auroracraft.git?rev=dc78b631698166da0e60ead1c9804811f6f3312c#dc78b631698166da0e60ead1c9804811f6f3312c"
+dependencies = [
+ "log",
+]
+
+[[package]]
 name = "autocfg"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6657,6 +6665,7 @@ dependencies = [
 name = "photocraft-aurora"
 version = "0.23.1"
 dependencies = [
+ "aurora-platform",
  "craft",
  "eframe",
  "egui",

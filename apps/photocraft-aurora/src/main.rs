@@ -4,10 +4,10 @@
 //! cannot drift between the two. It adds only what the device needs and a desktop host does not:
 //!
 //! - the shared `/srv/shared` folders, which survive an OS update where `$HOME` may not
-//!   ([`platform::dirs`]);
+//!   ([`aurora_platform::dirs`]);
 //! - a GL-only wgpu instance, because Aurora 5.1 ships no Vulkan driver, shared with the canvas;
 //! - a check for the system libraries winit and wgpu load at start-up, which some of those
-//!   dependencies abort on when they are absent ([`platform::preflight`]);
+//!   dependencies abort on when they are absent ([`aurora_platform::preflight`]);
 //! - `--diagnostics`, because an Aurora device has neither gdb nor a journal to read after a
 //!   failed start.
 //!
@@ -18,11 +18,11 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-mod platform;
 mod services;
 
 use std::path::{Path, PathBuf};
 
+use aurora_platform::dirs::Identity;
 use photocraft_engine::Session;
 use photocraft_ui_egui::theme::AppTheme;
 use photocraft_ui_egui::window_policy::{self, Backend, Frame, TitleBarPref};
@@ -30,6 +30,9 @@ use photocraft_ui_egui::{PhotocraftApp, Prefix, os_window};
 
 /// The window title, and the name eframe reports to the platform.
 const APP_NAME: &str = "PhotoCraft";
+
+/// The package identity: `/srv/shared/ru.lifeteo/photocraft` and the package id carry it.
+const IDENTITY: Identity = Identity::new("ru.lifeteo", "photocraft");
 
 /// The tablet's screen in points; the window is resizable.
 const WINDOW_SIZE: [f32; 2] = [1200.0, 2000.0];
@@ -100,13 +103,13 @@ fn run() -> Result<(), String> {
     }
     // Installed before the window: on a device the only record of a failed start is what the
     // process printed, and the logger is off unless `PHOTOCRAFT_LOG` asks for a level.
-    platform::logging::init_from_env();
+    aurora_platform::logging::init_from_env("PHOTOCRAFT_LOG");
     // Before the window: a missing library makes winit or wgpu abort, which leaves nothing to read
     // on the device. The check names what to install and exits non-zero instead.
-    platform::preflight::check()?;
+    aurora_platform::preflight::check("PHOTOCRAFT_SKIP_LIB_CHECK")?;
     // Created before the window opens, so the first save or cache write finds them.
-    let data_dir = platform::dirs::data_dir();
-    let cache_dir = platform::dirs::cache_dir();
+    let data_dir = aurora_platform::dirs::data_dir(&IDENTITY);
+    let cache_dir = aurora_platform::dirs::cache_dir(&IDENTITY);
     // No logger is installed yet (the desktop app carries its own `logging` module), so these
     // lines reach a console only once the shell has one; `--diagnostics` is what the device can
     // rely on today.
@@ -198,7 +201,7 @@ fn native_options(frame: &Frame, persistence_path: PathBuf) -> eframe::NativeOpt
     // Aurora 5.1 has no Vulkan driver, so a wgpu instance left on the default backends finds no
     // adapter at all there. `PHOTOCRAFT_GL=1` asks for the same instance on a desktop host, which
     // is where the device's renderer can be exercised with a debugger.
-    if (platform::is_aurora() || gl_requested())
+    if (aurora_platform::is_aurora() || gl_requested())
         && let eframe::egui_wgpu::WgpuSetup::CreateNew(create) = &mut options.wgpu_options.wgpu_setup
     {
         create.instance_descriptor.backends = eframe::wgpu::Backends::GL;
@@ -226,16 +229,16 @@ fn gl_requested() -> bool {
 
 /// The facts worth having from a device with no debugger, printed before anything else starts.
 fn print_diagnostics() {
-    let aurora = platform::is_aurora();
-    let dirs = platform::dirs::current();
-    let missing = platform::preflight::missing_here();
+    let aurora = aurora_platform::is_aurora();
+    let dirs = aurora_platform::dirs::current(&IDENTITY);
+    let missing = aurora_platform::preflight::missing_here();
     println!("{APP_NAME} {} (Aurora shell)", photocraft_engine::build_info::VERSION);
-    println!("os: {} ({})", std::env::consts::OS, platform::os_release_name().as_deref().unwrap_or("no /etc/os-release"));
+    println!("os: {} ({})", std::env::consts::OS, aurora_platform::os_release_name().as_deref().unwrap_or("no /etc/os-release"));
     println!("arch: {} ({} bit)", std::env::consts::ARCH, usize::BITS);
     println!("WAYLAND_DISPLAY: {}", presence("WAYLAND_DISPLAY"));
     println!("DISPLAY: {}", presence("DISPLAY"));
     println!("Aurora OS: {}", yes_no(aurora));
-    println!("required libraries: {}", platform::preflight::REQUIRED.join(", "));
+    println!("required libraries: {}", aurora_platform::preflight::REQUIRED.join(", "));
     println!("library check: {}", if missing.is_empty() { "ok".to_owned() } else { format!("missing {}", missing.join(", ")) });
     println!("data folder: {} ({})", dirs.data.display(), existing(&dirs.data));
     println!("cache folder: {} ({})", dirs.cache.display(), existing(&dirs.cache));

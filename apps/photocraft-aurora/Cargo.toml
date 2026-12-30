@@ -14,6 +14,8 @@ name = "photocraft-aurora"
 path = "src/main.rs"
 
 [dependencies]
+# Shared Aurora SDK: OS detection, folders, logger and library preflight.
+aurora-platform = { workspace = true }
 # Platform services for the in-app file chooser and the persistent preferences store.
 craft = { workspace = true, features = ["ui", "dialogs", "settings"] }
 photocraft-doc = { workspace = true }

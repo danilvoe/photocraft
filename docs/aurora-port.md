@@ -63,13 +63,11 @@
 ```
 apps/photocraft-aurora/        L6, новый крейт
   src/main.rs                  сборка сервисов + запуск eframe-цикла
-  src/platform/dirs.rs         пути: /srv/shared/$Org/$App/{data,cache}, XDG-фолбэк
-  src/platform/files.rs        реализация craft::host::Files без порталов
-  src/platform/clipboard.rs    буфер через wl_data_device (wayland-client)
-  src/platform/open_uri.rs     интент OpenURI через ru.omp.RuntimeManager
-  src/platform/intents.rs      Start / открытие файла из «Файлов», single instance
-  src/platform/preflight.rs    проверка наличия EGL/GLES/wayland-клиента при старте
-  src/platform/theme.rs        масштаб композитора, системный акцент (если доступен)
+  src/services.rs              сервисы редактора: файловый chooser, настройки, запись
+  # общие платформенные сервисы — в SDK `auroracraft` (отдельный репозиторий, dependency по git rev),
+  # крейт `aurora-platform`: обнаружение Авроры, пути /srv/shared/$Org/$App/{data,cache} и XDG-фолбэк,
+  # stderr-лог (<PRODUCT>_LOG), preflight библиотек; в продукт не копируются.
+  # запланированные сервисы (ещё не реализованы): files/clipboard/open_uri/intents/theme
 
 packaging/aurora/
   build.sh                     CLI: cross-сборка armv7hl/aarch64/x86_64 + rpmbuild + подпись
@@ -209,7 +207,7 @@ packaging/aurora/
 - [ ] M3-7. Отключить на Авроре: печать (`craft-print`), апдейтер (`craft-update`), внешний редактор SVG,
       скриншот-интеграции — с пометкой в UI, где функция была.
 - [x] M3-8. `preflight`: проверка `libEGL`/`libGLESv2`/`libwayland-client` до создания окна — сделано
-      (`platform/preflight.rs`, `PHOTOCRAFT_SKIP_LIB_CHECK=1` для обхода, тесты на состав проверки).
+      (`aurora_platform::preflight` в SDK `auroracraft`, `PHOTOCRAFT_SKIP_LIB_CHECK=1` для обхода, тесты на состав проверки).
 
 **DoD:** полный сценарий «открыть фото из `~/Pictures` → отредактировать → сохранить → скопировать →
 поделиться ссылкой» работает без единого портала и без GTK в зависимостях.
