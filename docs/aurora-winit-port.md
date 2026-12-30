@@ -691,7 +691,7 @@ M1, потому что там pbuffer.
 ### 11.4. Дальше
 
 1. ~~Патч `wgpu-hal`~~ — сделан, см. §11.5.
-2. Форк `danilvoe/wgpu`, ветка `aurora/egl-wayland` (`be97dfd`, §11.8), закреплён в `Cargo.toml` через
+2. Форк `danilvoe/wgpu`, ветка `aurora/egl-wayland` (`bd3d36b`, §11.8–11.9), закреплён в `Cargo.toml` через
    `[patch.crates-io]` и `rev`. Upstream-PR откладывается до полной проверки форка на устройстве.
 3. GPU-канвас и GPU-композитор работают на Mali/hybris после исправления `wgpu-hal` (§11.6) и
    включены по умолчанию (`set_wgpu` + `start_compositor`); `PHOTOCRAFT_CPU_CANVAS=1` оставляет
@@ -741,11 +741,11 @@ Maliit (базовая версия моста) проверен там же: т
 передача курсора/цели в `updateWidgetInformation`, `updatePreedit`/`keyEvent` и жест
 `imInitiatedHide` на устройстве отдельно ещё не проверялись — см. §11.1 и §9.7.
 
-Патч (и исправления из §11.6 и §11.8) зафиксирован в форке `danilvoe/wgpu`, ветка
-`aurora/egl-wayland` (`be97dfd`, поверх `f4d9d45`, `8d54ee1` и `61cd4f9`):
+Патч (и исправления из §11.6, §11.8 и §11.9) зафиксирован в форке `danilvoe/wgpu`, ветка
+`aurora/egl-wayland` (`bd3d36b`, поверх `be97dfd`, `f4d9d45`, `8d54ee1` и `61cd4f9`):
 
 ```toml
-wgpu-hal = { git = "https://github.com/danilvoe/wgpu.git", rev = "be97dfd238483dcdf857373757f9c042159c71e7" }
+wgpu-hal = { git = "https://github.com/danilvoe/wgpu.git", rev = "bd3d36bc9267dbc416ad4920823b75e8f3f55e57" }
 ```
 
 В этой ветке `wgpu-hal/Cargo.toml` использует `naga`/`wgpu-types`/`naga-types`/`wgpu-naga-bridge`
@@ -850,3 +850,31 @@ Vulkan нет) показывает ту же итоговую ошибку, ч�
 подписаны ключом lifteo.ru и прошли `rpm-validator -p regular`; `armv7hl` установлен и запущен на
 MVK-T2101 (Aurora 5.1.6.110). Пакет `0.23.1-7` для `aarch64` проверен на «Квадре»
 (Aurora 5.2.1, Mali-G610): окно открывается, segfault первой версии устранён.
+
+### 11.9. TrustPhone T1 (Aurora 5.2.2, MediaTek): EGL_BAD_ATTRIBUTE на EGL_BACK_BUFFER
+
+На TrustPhone T1 (Aurora 5.2.2.170, aarch64, MediaTek MT6771) пакет `0.23.1-8` падал при создании
+окна:
+
+```text
+DEBUG wgpu_hal::gles::egl: Display vendor "Android", version (1, 4)
+...
+WARN wgpu_hal::gles::egl: Error in create_window_surface: BadAttribute
+ERROR eframe::native::run: Exiting because of error: WGPU error: ... Invalid surface
+```
+
+EGL этого устройства (vendor `Android`, 1.4, клиентские расширения включают
+`EGL_KHR_platform_android`, `EGL_EXT_platform_wayland`, `EGL_KHR_platform_wayland` и
+`EGL_HYBRIS_WL_acquire_native_buffer`) отклоняет `eglCreateWindowSurface` с
+`EGL_RENDER_BUFFER=EGL_BACK_BUFFER` как `EGL_BAD_ATTRIBUTE`, хотя значение по умолчанию для
+window surface работает. В `danilvoe/wgpu`, ветка `aurora/egl-wayland` (`bd3d36b`) добавлен
+fallback: при `BadAttribute` поверхность создаётся повторно без пары `EGL_RENDER_BUFFER`
+(сохраняя color-space атрибуты), а при повторной ошибке — с одними дефолтами. Юнит-тест
+`drops_only_the_render_buffer_pair_from_surface_attributes` проверяет переписывание списка
+атрибутов.
+
+Проверка: `cargo test -p wgpu-hal --features gles --lib` (5 тестов) и пакет `0.23.1-9` aarch64
+(тестовая подпись `Noname developer` на T1): после установки через APM `--diagnostics` подтвердил
+`arch: aarch64 (64 bit)`/`library check: ok`, приложение запускается через APM, переживает
+остановку/повторный запуск и держит процесс (RSS ~269–308 МБ, 21 поток). Визуальный снимок и
+`journalctl` не снимались: на устройстве не настроены `audb-agent`/root SSH.

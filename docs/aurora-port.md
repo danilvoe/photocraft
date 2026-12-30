@@ -141,7 +141,7 @@ packaging/aurora/
       `rpm-validator -p regular` → установка через APM → запуск с лончера. Сверить раскладку с уже установленным портом в
       `/opt/app/<id>/<version>/`. Версия пакета для Авроры — `<версия workspace>-<номер релиза
       Авроры>` (RPM `Version` и `Release`); номер релиза хранится в `packaging/aurora/RELEASE` и
-      печатается `packaging/aurora/version.sh` (сейчас `0.23.1-8`).
+      печатается `packaging/aurora/version.sh` (сейчас `0.23.1-9`).
 - [ ] M0-8. Записать результат в §8 и подтвердить план M2.
 
 **DoD:** окно с egui и вводом текста открывается с иконки на планшете; RPM подписан, проходит валидатор и
@@ -494,5 +494,12 @@ MVK-T2101 (Aurora 5.1.6.110). Пакет `0.23.1-7` для `aarch64` прове�
 через APM на MVK-T2101 и запущен с иконки; процесс стабилен (RSS ~271–278 МБ), `--diagnostics`
 подтвердил `arch: arm (32 bit)`, `/srv/shared` и `library check: ok`. Визуальный снимок экрана и
 `journalctl` на этом прогоне не снимались (`audb-agent`/root SSH не настроены).
+На TrustPhone T1 (Aurora 5.2.2.170, aarch64) `0.23.1-8` падал на старте окна с
+`create_window_surface: BadAttribute` (EGL отклонял `EGL_RENDER_BUFFER=EGL_BACK_BUFFER`). В
+`wgpu-hal` `bd3d36b` добавлен fallback без этого атрибута (см. `docs/aurora-winit-port.md` §11.9);
+`0.23.1-9` aarch64 подписан тестовым `Noname developer` (на T1 допустим), установлен через APM
+после удаления `0.23.1-8`, запущен и переживает повторный запуск: процесс жив (RSS 269–308 МБ,
+21 поток), `--diagnostics` подтвердил `arch: aarch64 (64 bit)`, `/srv/shared`, `library check: ok`.
+Визуальный снимок/журналы на T1 не снимались (`audb-agent`/root SSH не настроены).
 Передача курсора/цели, preedit/keyEvent и жест скрытия на устройстве отдельно не проверялись.
 Upstream-PR форков откладываются до полной проверки форка на устройстве.
