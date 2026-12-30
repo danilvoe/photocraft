@@ -4,8 +4,10 @@
 userspace) и `aarch64` (64-битные устройства), а также RPM-упаковку.
 
 Статус после выноса packaging pipeline в SDK (2026-12-30): `cross`-сборка GUI `armv7hl`/`aarch64`
-и chroot-сборка RPM `0.23.1-8` через новые обёртки проверены; подпись, валидатор и установка на
-устройство для `0.23.1-8` ещё не выполнялись.
+и chroot-сборка RPM `0.23.1-8` через новые обёртки проверены; `0.23.1-8` armv7hl подписан,
+проверен валидатором, установлен через APM и запущен на MVK-T2101 (без визуального снимка:
+`audb-agent`/root SSH на устройстве не настроены). Для `0.23.1-8` aarch64 подпись, валидатор и
+установка на устройство ещё не проверялись.
 
 Целевые платформы:
 
@@ -448,6 +450,7 @@ done
 | GUI RPM `0.23.1-6` armv7hl (2026-12-29) | `photocraft-aurora` 252 МиБ (ELF32 ARM EABI5), RPM 67 МиБ, подписан сертификатом lifteo.ru (regular), `rpmsign-external verify` и `rpm-validator -p regular` — 0 ошибок (1 warning `[rpath]`), SHA-256 `3c0da0d347f27806020085f3b863ec1a012a65bd7abbe46a3509f42c174da674`; установлен через APM как `/opt/app/ru.lifeteo.photocraft/0.23.1-6` на MVK-T2101 (Aurora 5.1.6.110), SHA-256 бинарника в RPM и `/usr/bin/ru.lifeteo.photocraft` совпал, приложение запущено и работает |
 | GUI RPM `0.23.1-7` aarch64 (2026-12-29) | `photocraft-aurora` 248 МиБ (ELF64 ARM aarch64), RPM 63 МиБ, подписан lifteo.ru (regular), `rpmsign-external verify` и `rpm-validator -p regular` — 0 ошибок (1 warning `[rpath]`), SHA-256 `82573d8258f4a3d806550986b73222d6b5545cbccd7c5688899b58d2db1af48d`; исправление EGL 1.4 и ABI возврата `eglGetPlatformDisplay` (`be97dfd`, `docs/aurora-winit-port.md` §11.8); запущен на «Квадре» (Aurora 5.2.1, Mali-G610, aarch64): окно открывается |
 | GUI RPM `0.23.1-7` armv7hl (2026-12-29) | `photocraft-aurora` ELF32 ARM EABI5, RPM 67 МиБ, подписан lifteo.ru (regular), `rpmsign-external verify` и `rpm-validator -p regular` — 0 ошибок (1 warning `[rpath]`), SHA-256 `09fcb03fcf2a1940beab5e8b3de9a50f83a3077ed4639c0292a9cbe52c1bb6b8`; установлен через APM как `/opt/app/ru.lifeteo.photocraft/0.23.1-7` на MVK-T2101 (Aurora 5.1.6.110), SHA-256 бинарника в RPM и `/usr/bin/ru.lifeteo.photocraft` совпал, приложение запущено и работает |
+| GUI RPM `0.23.1-8` armv7hl (2026-12-30) | сборка через SDK-обёртки `build-gui.sh`/chroot; подписан lifteo.ru (regular, Key ID `680aef80…d2324a`), `rpmsign-external verify` — успешно, `rpm-validator -p regular` — exit 0 (1 warning `[rpath]`), SHA-256 `3040b73bf7dc87c7d8ccc8609bc1a6e5db988a6f34037400c1fabfd154403f0d`; установлен через APM как `/opt/app/ru.lifeteo.photocraft/0.23.1-8`, SHA-256 `/usr/bin/ru.lifeteo.photocraft` `54e237d1…176b246e9` совпал; на MVK-T2101 (Aurora 5.1.6.110) `--version` → `PhotoCraft 0.23.1-8 (Aurora)`, `--diagnostics` подтвердил `arch: arm (32 bit)`, `/srv/shared` paths, `library check: ok`; запуск с иконки/APM и повторный запуск после остановки — процесс жив (RSS 271–278 МБ, 18 потоков), пакет и приложение оставлены установленным/запущенным. Визуальный снимок экрана и журналы не сняты: `audb-agent`/root SSH не настроены |
 | UI Font Size на планшете (2026-12-29, `0.23.1-5` armv7hl) | масштабируются типографские роли craft и ширины кнопок диалогов; в New Document при Extra Large подписи `Close`/`Create` не обрезаны |
 | `photocraft --version` / `--diagnostics` на устройстве (2026-12-29) | `PhotoCraft 0.23.1.2 (Aurora)`, `arch: arm (32 bit)`, `Aurora OS: yes`, `library check: ok`, data folder `/srv/shared/ru.lifeteo/photocraft/data` |
 | Maliit + `ime_keyboard_inset` на устройстве (2026-12-29) | приложение открывает документ; фокус в поле поиска (кнопка Search) → `Maliit keyboard inset: 520 pt`, потеря фокуса → `0 pt`; пакет оставлен установленным |

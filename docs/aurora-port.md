@@ -489,5 +489,10 @@ provided surface`). Это исправлено в `wgpu-hal` `f4d9d45` и `be97
 подписаны ключом lifteo.ru и прошли `rpm-validator -p regular`; `armv7hl` установлен и запущен на
 MVK-T2101 (Aurora 5.1.6.110). Пакет `0.23.1-7` для `aarch64` проверен на «Квадре»
 (Aurora 5.2.1, Mali-G610): окно открывается, segfault `0.23.1-6` устранён.
+Пакет `0.23.1-8` (armv7hl, сборка через SDK packaging pipeline) 2026-12-30 подписан, прошёл
+`rpmsign-external verify`/`rpm-validator -p regular` (0 ошибок, 1 warning `[rpath]`), установлен
+через APM на MVK-T2101 и запущен с иконки; процесс стабилен (RSS ~271–278 МБ), `--diagnostics`
+подтвердил `arch: arm (32 bit)`, `/srv/shared` и `library check: ok`. Визуальный снимок экрана и
+`journalctl` на этом прогоне не снимались (`audb-agent`/root SSH не настроены).
 Передача курсора/цели, preedit/keyEvent и жест скрытия на устройстве отдельно не проверялись.
 Upstream-PR форков откладываются до полной проверки форка на устройстве.
